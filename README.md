@@ -42,6 +42,20 @@ Add these repository secrets:
 - `BUTLER_API_KEY`: the itch.io API key
 - `UNITY_EMAIL`: the Unity account email
 - `UNITY_PASSWORD`: the Unity account password
+- `UGS_CLI_SERVICE_KEY_ID`: the Key ID of a Unity service-account key
+- `UGS_CLI_SERVICE_SECRET_KEY`: the corresponding Unity service-account secret key
+
+Create the Unity service account from the Unity Cloud Dashboard under
+**Organization settings > Service accounts**. Grant it the organization role
+**LiveOps > Cloud Content Delivery API Public Editor** and, for this project,
+the project role **Admin > Unity Environments Viewer**. Add a key to the
+service account and copy both values immediately; Unity only displays the
+secret key when it is created.
+
+The WebGL workflow uploads the Addressables generated during the player build
+to the production `Webgl` CCD bucket, creates a release, and moves the `latest`
+badge before deploying the matching player to itch.io. A CCD upload failure
+therefore prevents an incompatible player from being published.
 
 For a Unity Personal license, also add `UNITY_LICENSE` containing the complete
 contents of the activated `.ulf` file (on Windows this is normally

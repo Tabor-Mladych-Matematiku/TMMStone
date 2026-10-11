@@ -17,7 +17,13 @@ jobs:
   build-and-deploy:
     name: Build WebGL and deploy
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    env:
+      UGS_CLI_PROJECT_ID: fcdf224b-f28a-4acc-9f35-087b723cf741
+      CCD_ENVIRONMENT: production
+      CCD_BUCKET_ID: 2691698b-cd9c-4620-9e1b-5923fc3b9316
+      CCD_BUCKET_NAME: Webgl
+      CCD_BUILD_PATH: CCDBuildData/fbce1d81-c64c-4885-b218-3b1e3b2f2b1a/2691698b-cd9c-4620-9e1b-5923fc3b9316/latest
 
     steps:
       - name: Check out repository
@@ -32,10 +38,14 @@ jobs:
           ITCH_USERNAME: ${{ vars.ITCH_USERNAME }}
           ITCH_GAME: ${{ vars.ITCH_GAME }}
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          UGS_CLI_SERVICE_KEY_ID: ${{ secrets.UGS_CLI_SERVICE_KEY_ID }}
+          UGS_CLI_SERVICE_SECRET_KEY: ${{ secrets.UGS_CLI_SERVICE_SECRET_KEY }}
         run: |
           test -n "$ITCH_USERNAME" || { echo "Missing repository variable ITCH_USERNAME"; exit 1; }
           test -n "$ITCH_GAME" || { echo "Missing repository variable ITCH_GAME"; exit 1; }
           test -n "$BUTLER_API_KEY" || { echo "Missing repository secret BUTLER_API_KEY"; exit 1; }
+          test -n "$UGS_CLI_SERVICE_KEY_ID" || { echo "Missing repository secret UGS_CLI_SERVICE_KEY_ID"; exit 1; }
+          test -n "$UGS_CLI_SERVICE_SECRET_KEY" || { echo "Missing repository secret UGS_CLI_SERVICE_SECRET_KEY"; exit 1; }
 
       - name: Cache Unity Library
         uses: actions/cache@v4
@@ -55,12 +65,43 @@ jobs:
         with:
           targetPlatform: WebGL
           unityVersion: auto
+          versioning: None
           buildsPath: build
           buildName: WebGL
 
       - name: Verify WebGL output
         shell: bash
-        run: test -f build/WebGL/WebGL/index.html
+        run: |
+          test -f build/WebGL/WebGL/index.html
+          test -d "$CCD_BUILD_PATH"
+          find "$CCD_BUILD_PATH" -maxdepth 1 -type f -name 'catalog_*.json' -print -quit | grep -q .
+          find "$CCD_BUILD_PATH" -maxdepth 1 -type f -name 'catalog_*.hash' -print -quit | grep -q .
+          find "$CCD_BUILD_PATH" -maxdepth 1 -type f -name '*.bundle' -print -quit | grep -q .
+
+      - name: Install Unity Gaming Services CLI
+        shell: bash
+        run: |
+          curl --fail --location --silent --show-error \
+            --retry 5 --retry-all-errors --retry-delay 2 \
+            --connect-timeout 15 \
+            --output "$RUNNER_TEMP/ugs" \
+            https://github.com/Unity-Technologies/unity-gaming-services-cli/releases/latest/download/ugs-linux-x64
+          chmod +x "$RUNNER_TEMP/ugs"
+          "$RUNNER_TEMP/ugs" --version
+
+      - name: Upload Addressables to Unity CCD
+        shell: bash
+        env:
+          UGS_CLI_SERVICE_KEY_ID: ${{ secrets.UGS_CLI_SERVICE_KEY_ID }}
+          UGS_CLI_SERVICE_SECRET_KEY: ${{ secrets.UGS_CLI_SERVICE_SECRET_KEY }}
+        run: |
+          "$RUNNER_TEMP/ugs" ccd entries sync "$CCD_BUILD_PATH" \
+            --project-id "$UGS_CLI_PROJECT_ID" \
+            --environment-name "$CCD_ENVIRONMENT" \
+            --bucket-name "$CCD_BUCKET_NAME" \
+            --create-release \
+            --badge latest \
+            --release-notes "GitHub Actions ${GITHUB_RUN_NUMBER} (${GITHUB_SHA})"
 
       - name: Save WebGL build artifact
         uses: actions/upload-artifact@v4
