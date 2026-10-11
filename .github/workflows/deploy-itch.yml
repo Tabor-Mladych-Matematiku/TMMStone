@@ -100,7 +100,6 @@ jobs:
             --environment-name "$CCD_ENVIRONMENT" \
             --bucket-name "$CCD_BUCKET_NAME" \
             --create-release \
-            --badge latest \
             --release-notes "GitHub Actions ${GITHUB_RUN_NUMBER} (${GITHUB_SHA})"
 
       - name: Save WebGL build artifact

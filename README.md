@@ -53,8 +53,9 @@ service account and copy both values immediately; Unity only displays the
 secret key when it is created.
 
 The WebGL workflow uploads the Addressables generated during the player build
-to the production `Webgl` CCD bucket, creates a release, and moves the `latest`
-badge before deploying the matching player to itch.io. A CCD upload failure
+to the production `Webgl` CCD bucket and creates a release. Unity automatically
+moves the reserved `latest` badge to that release before the workflow deploys
+the matching player to itch.io. A CCD upload failure
 therefore prevents an incompatible player from being published.
 
 For a Unity Personal license, also add `UNITY_LICENSE` containing the complete
