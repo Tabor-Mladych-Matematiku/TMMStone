@@ -282,6 +282,7 @@ namespace CardGame
         public Dictionary<int, CardData.CardData> CardDatabase;
         public AssetReferenceGameObject CardAddressable;
         GameObject CardPrefab;
+        internal GameObject CardVisualPrefab => CardPrefab;
         private AsyncOperationHandle<GameObject> cardPrefabHandle;
         private bool prefabsReady;
         public Button EndTurnBtn;
@@ -419,8 +420,7 @@ namespace CardGame
         public P PlayerOnTurn { get => OnTurn ? P.P1 : P.P2; }
         public GameObject LoadingScreen;
         private LoadingProgressBar loadingProgressBar;
-        public RawImage CardHighlighter;
-
+        public CardHighlighter CardHighlighter;
         private void Awake()
         {
             Instance = this;
@@ -523,17 +523,13 @@ namespace CardGame
 
         private IEnumerable<string> GetCardArtAddresses()
         {
-            yield return "card-face/card-back";
-
             foreach (CardData.CardData card in CardDatabase.Values)
             {
                 string expansion = CDJsonUtils.expansionMapping.TryGetValue(card.expansion, out string mappedExpansion)
                     ? mappedExpansion
                     : "Tokeny";
 
-                yield return CardArt.FaceAddress(expansion, card.name);
-                if (card.type is "Token" or "Jednotka" or "Pole")
-                    yield return CardArt.PlainAddress(expansion, card.name);
+                yield return CardArt.PlainAddress(expansion, card.name);
             }
         }
 

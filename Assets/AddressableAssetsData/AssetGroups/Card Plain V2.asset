@@ -48,7 +48,7 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 0c54cfc6e5c01ce40862454cac6ea947
-    m_Address: "card-plain/V2/\xDAt\u011Bk experimentu"
+    m_Address: "card-plain/V2/\xDAt\u011Bk experiment\u016F"
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -583,7 +583,7 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: a658e7a3f1f13ed4994a782c5b36bb6c
-    m_Address: "card-plain/V2/Vyhozen\xED z prv\xE1ku"
+    m_Address: "card-plain/V2/Vyhozen\xED v prv\xE1ku"
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

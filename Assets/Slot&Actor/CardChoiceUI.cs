@@ -73,8 +73,24 @@ public static class CardChoiceUI
             label.alignment = TextAlignmentOptions.Center;
             label.gameObject.SetActive(option.Text != null);
             if (option.Card != null)
-                CardArt.Load(CardArt.FaceAddress(option.Card.expansion, option.Card.cardname), sprite =>
-                { if (item != null && sprite != null) item.GetComponent<Image>().sprite = sprite; });
+            {
+                GameObject visual = UnityEngine.Object.Instantiate(GameManager.Instance.CardVisualPrefab, item.transform);
+                Card visualCard = visual.GetComponent<Card>();
+                visualCard.enabled = false;
+                visualCard.SetVisualFrom(option.Card);
+                UnityEngine.Object.Destroy(visualCard);
+
+                RectTransform visualRect = visual.GetComponent<RectTransform>();
+                visualRect.anchorMin = visualRect.anchorMax = new Vector2(0.5f, 0.5f);
+                visualRect.anchoredPosition = Vector2.zero;
+                Rect itemRect = item.GetComponent<RectTransform>().rect;
+                Rect cardRect = visualRect.rect;
+                float scale = Mathf.Min(itemRect.width / cardRect.width, itemRect.height / cardRect.height);
+                visualRect.localScale = Vector3.one * scale;
+                foreach (Graphic graphic in visual.GetComponentsInChildren<Graphic>())
+                    graphic.raycastTarget = false;
+                label.transform.SetAsLastSibling();
+            }
 
             TextMeshProUGUI marker = NewUI("Selected", item.transform, typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             marker.text = "▲";

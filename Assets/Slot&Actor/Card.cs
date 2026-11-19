@@ -64,14 +64,24 @@ namespace CardGame
         public CardType cardType;
         public bool IsExperiment { get; private set; }
         Image sr;
-        Outline playableOutline;
-        GameObject manaBadge;
-        TextMeshProUGUI manaCostLabel;
-        GameObject previewManaBadge;
-        TextMeshProUGUI previewManaCostLabel;
-        bool previewHighlighted;
-        Sprite face;
-        public Sprite cardBack {  get; private set; }
+        [SerializeField] Image playableOutline;
+        [SerializeField] Image cardArt;
+        [SerializeField] Image CardFrame;
+        [SerializeField] Color commonColor = Color.gray;
+        [SerializeField] Color rareColor = Color.blue;
+        [SerializeField] Color epicColor = new(0.5f, 0f, 0.5f);
+        [SerializeField] Color orgColor = Color.yellow;
+        [SerializeField] TextMeshProUGUI manaCostLabel;
+        [SerializeField] TextMeshProUGUI cardNameLabel;
+        [SerializeField] TextMeshProUGUI attackLabel;
+        [SerializeField] TextMeshProUGUI healthLabel;
+        [SerializeField] TextMeshProUGUI cardTagsLabel;
+        [SerializeField] TextMeshProUGUI effectLabel;
+        public Sprite cardBack => sr.sprite;
+        public Sprite ArtSprite => cardArt != null ? cardArt.sprite : null;
+        public string EffectText { get; private set; }
+        public string CardTagText { get; private set; }
+        public string Rarity { get; private set; }
         bool hidden;
         public Vector3 standardScale;
         public int[] stats;
@@ -101,7 +111,8 @@ namespace CardGame
             get => hidden; set
             {
                 hidden = value;
-                sr.sprite = hidden ? cardBack : face;
+                foreach (Transform child in transform)
+                    child.gameObject.SetActive(!hidden);
             }
         }
 
@@ -124,12 +135,8 @@ namespace CardGame
         {
             base.Awake();
             sr = GetComponent<Image>();
-            playableOutline = gameObject.AddComponent<Outline>();
-            playableOutline.effectColor = Color.green;
-            playableOutline.effectDistance = new Vector2(0.25f, 0.25f);
-            playableOutline.useGraphicAlpha = true;
-            playableOutline.enabled = false;
-            face = sr.sprite;//placeholder
+            if (playableOutline != null) playableOutline.enabled = false;
+            Hidden = hidden;
             standardScale = transform.localScale;
         }
         // Start is called before the first frame update
@@ -139,7 +146,7 @@ namespace CardGame
         }
         private void Update()
         {
-            UpdateManaBadge();
+            UpdateManaCost();
             UpdatePlayableOutline();
             if (GameManager.Instance.cursor != this) return;
             if (!SafeZone.InSafeZone && !Targetted && cardType==CardType.Spell)
@@ -161,136 +168,10 @@ namespace CardGame
                 && GameManager.Instance.OnTurn
                 && GameManager.Instance.IsCardPlayable(this, GameManager.P.P1);
         }
-        private void UpdateManaBadge()
+        private void UpdateManaCost()
         {
-            bool showMana = !Hidden
-                && transform.parent != null
-                && transform.parent.TryGetComponent(out HandSlot _)
-                && GameManager.Instance != null;
-
-            if (!showMana)
-            {
-                if (manaBadge != null) manaBadge.SetActive(false);
-                return;
-            }
-
-            EnsureManaBadge();
-            if (manaBadge == null) return;
-
-            manaBadge.SetActive(true);
-            int currentManaCost = GameManager.Instance.GetManaCost(this);
-            UpdateManaCostLabel(manaCostLabel, currentManaCost);
-            if (previewHighlighted)
-            {
-                EnsurePreviewManaBadge();
-                if (previewManaBadge != null)
-                {
-                    previewManaBadge.SetActive(true);
-                    UpdateManaCostLabel(previewManaCostLabel, currentManaCost);
-                }
-            }
-        }
-        private void EnsureManaBadge()
-        {
-            if (manaBadge != null) return;
-
-            Sprite manaIcon = Resources.Load<Sprite>("Grafika/Mana-icon");
-            if (manaIcon == null)
-            {
-                Debug.LogError("Could not load Resources/Grafika/Mana-icon.png.");
-                return;
-            }
-
-            manaBadge = new GameObject("ManaCost", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image))
-            {
-                layer = gameObject.layer
-            };
-            manaBadge.transform.SetParent(transform, false);
-
-            RectTransform badgeRect = manaBadge.GetComponent<RectTransform>();
-            badgeRect.anchorMin = Vector2.one;
-            badgeRect.anchorMax = Vector2.one;
-            badgeRect.pivot = new Vector2(0.5f, 0.5f);
-            badgeRect.anchoredPosition = new Vector2(-1.35f, -1.5f);
-            badgeRect.sizeDelta = new Vector2(3f, 3f);
-
-            Image badgeImage = manaBadge.GetComponent<Image>();
-            badgeImage.sprite = manaIcon;
-            badgeImage.preserveAspect = true;
-            badgeImage.raycastTarget = false;
-
-            GameObject labelObject = new("Value", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI))
-            {
-                layer = gameObject.layer
-            };
-            labelObject.transform.SetParent(manaBadge.transform, false);
-
-            RectTransform labelRect = labelObject.GetComponent<RectTransform>();
-            labelRect.anchorMin = Vector2.zero;
-            labelRect.anchorMax = Vector2.one;
-            labelRect.offsetMin = Vector2.zero;
-            labelRect.offsetMax = Vector2.zero;
-
-            manaCostLabel = labelObject.GetComponent<TextMeshProUGUI>();
-            manaCostLabel.alignment = TextAlignmentOptions.Center;
-            manaCostLabel.color = Color.white;
-            manaCostLabel.enableAutoSizing = true;
-            manaCostLabel.fontSizeMin = 0.75f;
-            manaCostLabel.fontSizeMax = 2.2f;
-            manaCostLabel.fontStyle = FontStyles.Bold;
-            manaCostLabel.raycastTarget = false;
-        }
-        private void EnsurePreviewManaBadge()
-        {
-            if (previewManaBadge != null) return;
-
-            Transform existingBadge = GameManager.Instance.CardHighlighter.transform.Find("ManaCost");
-            if (existingBadge != null)
-            {
-                previewManaBadge = existingBadge.gameObject;
-                previewManaCostLabel = existingBadge.GetComponentInChildren<TextMeshProUGUI>();
-                return;
-            }
-
-            Sprite manaIcon = Resources.Load<Sprite>("Grafika/Mana-icon");
-            if (manaIcon == null) return;
-
-            previewManaBadge = new GameObject("ManaCost", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image))
-            {
-                layer = GameManager.Instance.CardHighlighter.gameObject.layer
-            };
-            previewManaBadge.transform.SetParent(GameManager.Instance.CardHighlighter.transform, false);
-
-            RectTransform badgeRect = previewManaBadge.GetComponent<RectTransform>();
-            badgeRect.anchorMin = Vector2.one;
-            badgeRect.anchorMax = Vector2.one;
-            badgeRect.pivot = new Vector2(0.5f, 0.5f);
-            badgeRect.anchoredPosition = new Vector2(-6.5f, -7.5f);
-            badgeRect.sizeDelta = new Vector2(14f, 14f);
-
-            Image badgeImage = previewManaBadge.GetComponent<Image>();
-            badgeImage.sprite = manaIcon;
-            badgeImage.preserveAspect = true;
-            badgeImage.raycastTarget = false;
-
-            GameObject labelObject = new("Value", typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI))
-            {
-                layer = previewManaBadge.layer
-            };
-            labelObject.transform.SetParent(previewManaBadge.transform, false);
-            RectTransform labelRect = labelObject.GetComponent<RectTransform>();
-            labelRect.anchorMin = Vector2.zero;
-            labelRect.anchorMax = Vector2.one;
-            labelRect.offsetMin = Vector2.zero;
-            labelRect.offsetMax = Vector2.zero;
-
-            previewManaCostLabel = labelObject.GetComponent<TextMeshProUGUI>();
-            previewManaCostLabel.alignment = TextAlignmentOptions.Center;
-            previewManaCostLabel.enableAutoSizing = true;
-            previewManaCostLabel.fontSizeMin = 3f;
-            previewManaCostLabel.fontSizeMax = 10f;
-            previewManaCostLabel.fontStyle = FontStyles.Bold;
-            previewManaCostLabel.raycastTarget = false;
+            if (manaCostLabel == null || GameManager.Instance == null) return;
+            UpdateManaCostLabel(manaCostLabel, GameManager.Instance.GetManaCost(this));
         }
         private void UpdateManaCostLabel(TextMeshProUGUI label, int currentManaCost)
         {
@@ -302,7 +183,11 @@ namespace CardGame
             ID = id;
             mana = data.cost;
             cardname = data.name;
+            Rarity = data.rarity;
             cardTags = new HashSet<CardTag>(data.tags);
+            EffectText = data.effect;
+            string tags = string.Join(", ", cardTags);
+            CardTagText = string.IsNullOrEmpty(tags) ? data.displayType : $"{data.displayType} - {tags}";
             switch (data.type)
             {
                 case "Token":
@@ -329,20 +214,22 @@ namespace CardGame
             }
             EffectPrefab = GetLoadedSharedAsset(effectPrefabHandle, EffectAddressable);
 
-
+            if (cardNameLabel != null) cardNameLabel.text = cardname;
+            if (CardFrame != null)
+                CardFrame.color = GetRarityColor(Rarity, commonColor, rareColor, epicColor, orgColor);
+            if (manaCostLabel != null) UpdateManaCostLabel(manaCostLabel, mana);
+            if (attackLabel != null) attackLabel.text = cardType == CardType.Minion ? data.attack : string.Empty;
+            if (healthLabel != null) healthLabel.text = cardType == CardType.Minion ? data.health : string.Empty;
+            if (cardTagsLabel != null) cardTagsLabel.text = CardTagText;
+            if (effectLabel != null) effectLabel.text = EffectText;
             expansion = "Tokeny";
             if (CDJsonUtils.expansionMapping.ContainsKey(data.expansion)) expansion = CDJsonUtils.expansionMapping[data.expansion];
-            CardArt.Load(CardArt.FaceAddress(expansion, cardname), sprite =>
+            CardArt.Load(CardArt.PlainAddress(expansion, cardname), sprite =>
             {
                 if (this == null || sprite == null) return;
-                face = sprite;
-                if (!Hidden) sr.sprite = face;
-            });
-            CardArt.Load("card-face/card-back", sprite =>
-            {
-                if (this == null || sprite == null) return;
-                cardBack = sprite;
-                if (Hidden) sr.sprite = cardBack;
+                if (cardArt != null) cardArt.sprite = sprite;
+                if (GameManager.Instance != null && GameManager.Instance.CardHighlighter != null)
+                    GameManager.Instance.CardHighlighter.RefreshArt(this);
             });
 
             if (data.scripts != null)
@@ -607,17 +494,39 @@ namespace CardGame
         }
         public void HighlightCard()
         {
-            GameManager.Instance.CardHighlighter.texture = face.texture;
-            GameManager.Instance.CardHighlighter.gameObject.SetActive(true);
-            previewHighlighted = !Hidden
-                && transform.parent != null
-                && transform.parent.TryGetComponent(out HandSlot _);
-            EnsurePreviewManaBadge();
-            if (previewManaBadge != null)
+            if (Hidden) return;
+            GameManager.Instance.CardHighlighter?.Show(this);
+        }
+        public void SetVisualFrom(Card source)
+        {
+            sr.sprite = source.cardBack;
+            if (cardArt != null) cardArt.sprite = source.ArtSprite;
+            if (CardFrame != null && source.CardFrame != null) CardFrame.color = source.CardFrame.color;
+            source.UpdateManaCost();
+            CopyLabel(manaCostLabel, source.manaCostLabel);
+            CopyLabel(cardNameLabel, source.cardNameLabel);
+            CopyLabel(attackLabel, source.attackLabel);
+            CopyLabel(healthLabel, source.healthLabel);
+            CopyLabel(cardTagsLabel, source.cardTagsLabel);
+            CopyLabel(effectLabel, source.effectLabel);
+            foreach (Transform child in transform)
+                child.gameObject.SetActive(true);
+            if (playableOutline != null) playableOutline.enabled = false;
+        }
+        private static void CopyLabel(TextMeshProUGUI destination, TextMeshProUGUI source)
+        {
+            if (destination == null || source == null) return;
+            destination.text = source.text;
+            destination.color = source.color;
+        }
+        internal static Color GetRarityColor(string rarity, Color common, Color rare, Color epic, Color org)
+        {
+            switch (rarity)
             {
-                previewManaBadge.SetActive(previewHighlighted);
-                if (previewHighlighted)
-                    UpdateManaCostLabel(previewManaCostLabel, GameManager.Instance.GetManaCost(this));
+                case "Rare": return rare;
+                case "Epic": return epic;
+                case "Org": return org;
+                default: return common;
             }
         }
         public void OnMouseExit()
@@ -627,9 +536,7 @@ namespace CardGame
         }
         public void DeHighlightCard()
         {
-            previewHighlighted = false;
-            if (previewManaBadge != null) previewManaBadge.SetActive(false);
-            GameManager.Instance.CardHighlighter.gameObject.SetActive(false);
+            GameManager.Instance.CardHighlighter?.Hide(this);
         }
 
         internal Minion PlayMinion(CardSlot slot, GameActor target, int[] choices = null)

@@ -28,6 +28,8 @@ namespace CardData
         public bool not_for_sale;
         public string attack;
         public string health;
+        public string effect;
+        public string displayType;
         public bool processed;
         public List<string> scripts;
         public List<string> names;
@@ -79,7 +81,14 @@ namespace CardData
             foreach (var (item, stats) in from Dictionary<string, object> item in extraloadList
                                           select (item, ((string)item["Staty"]).Split("/")))
             {
-                extraData.Add((string)item["Název"], new() { { "Attack", stats[0] }, { "Health", stats[1] } });
+                extraData.Add((string)item["Název"], new()
+                {
+                    { "Attack", stats[0] },
+                    { "Health", stats[1] },
+                    { "Effect", (string)item["Effect"] },
+                    { "Typ", (string)item["Typ"] },
+                    { "Rarity", (string)item["Rarity"] }
+                });
             }
 
             return extraData;
@@ -97,7 +106,7 @@ namespace CardData
                 CardData data = new()
                 {
                     name = (string)value["name"],
-                    rarity = (string)value["rarity"],
+                    rarity = extraData[cardname]["Rarity"],
                     type = (string)value["type"],
                     cost = (int)(System.Int64)value["cost"],
                     tags = ParseTags((string)value["tag"]),
@@ -106,6 +115,8 @@ namespace CardData
                     not_for_sale = (bool)value["not_for_sale"],
                     attack = extraData[cardname]["Attack"],
                     health = extraData[cardname]["Health"],
+                    effect = extraData[cardname]["Effect"],
+                    displayType = extraData[cardname]["Typ"],
                     scripts = Scriptpaths.ContainsKey(id) ? Scriptpaths[id] : new(),
                     names = Scriptpaths.ContainsKey(id) ? LoadNames(Scriptpaths[id]) : new()
                 };
