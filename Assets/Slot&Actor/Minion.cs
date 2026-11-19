@@ -340,6 +340,7 @@ namespace CardGame
         public override void Initialize(Card c)
         {
             base.Initialize(c);
+            c.Hidden = false;
             Attack = c.stats[0];
             baseAttack = c.stats[0];
             Health = c.stats[1];
@@ -393,6 +394,8 @@ namespace CardGame
             }
             //Can this attack someone?
             else if (GameManager.Instance.OnTurn && Owner == GameManager.P.P1 && CanAttack && Attack != 0)
+                HighlightRim.color = highlightColor;
+            else if (Owner == GameManager.P.P2)
                 HighlightRim.color = highlightColor;
         }
 
