@@ -7810,6 +7810,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Card
       objectReference: {fileID: 0}
+    - target: {fileID: 8380966796284725143, guid: 89b0f49abe8d020468972ad19d105dd6, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0.60433006
+      objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 3849663704805463227, guid: 89b0f49abe8d020468972ad19d105dd6, type: 3}
     m_RemovedGameObjects: []
@@ -7819,6 +7823,28 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 8678024710265883725}
   m_SourcePrefab: {fileID: 100100000, guid: 89b0f49abe8d020468972ad19d105dd6, type: 3}
+--- !u!114 &926345975 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 176924901384642673, guid: 89b0f49abe8d020468972ad19d105dd6, type: 3}
+  m_PrefabInstance: {fileID: 926345974}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &926345976 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 20635218526747070, guid: 89b0f49abe8d020468972ad19d105dd6, type: 3}
+  m_PrefabInstance: {fileID: 926345974}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!224 &928435519 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 4236923623408474061, guid: 6a3f96ff5dca75242a0ca2235500e13e, type: 3}
@@ -16542,9 +16568,9 @@ RectTransform:
   - {fileID: 1472771863}
   - {fileID: 1656109662}
   - {fileID: 1339276105}
-  - {fileID: 1165801240}
   - {fileID: 1009441613}
   - {fileID: 2136078925}
+  - {fileID: 1165801240}
   - {fileID: 463100305}
   m_Father: {fileID: 2096180892}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 90}
@@ -17179,6 +17205,8 @@ MonoBehaviour:
   cardBack: {fileID: 8558064324608913384}
   playableOutline: {fileID: 4219193778204725759}
   cardArt: {fileID: 7047706191922860155}
+  textBox: {fileID: 926345976}
+  classImage: {fileID: 926345975}
   CardFrame: {fileID: 7728238076473277279}
   commonColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   rareColor: {r: 0, g: 0, b: 1, a: 1}

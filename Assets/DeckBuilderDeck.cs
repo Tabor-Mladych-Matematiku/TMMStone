@@ -19,6 +19,8 @@ public class DeckBuilderDeck : MonoBehaviour
     readonly List<int> cards = new();
     readonly List<CardData.CardData> cardDataInDeck = new();
     readonly List<CardInDeckUI> cardButtons = new();
+    GameObject abilityTick;
+    GameObject abilityCross;
     string deckName = DefaultDeckName;
     public event Action<string> ClassChanged;
 
@@ -34,8 +36,9 @@ public class DeckBuilderDeck : MonoBehaviour
                 : CDJsonUtils.SanitizeToClassName(value);
             RefreshSaveButton();
         });
-        RefreshSaveButton();
         CreateBackButton();
+        CreateAbilityStatus();
+        RefreshSaveButton();
     }
 
     public void AddCard(int cardID,CardData.CardData cardData)
@@ -46,9 +49,14 @@ public class DeckBuilderDeck : MonoBehaviour
             return;
         }
 
-        if (GameManager.DEBUG && cards.Count >= 30)
+        if (GameManager.DEBUG && IsAbility(cardData) && HasAbility())
         {
-            Debug.Log("Too many cards");
+            Debug.Log("A deck can contain only one Schopnost card.");
+            return;
+        }
+        if (GameManager.DEBUG && !IsAbility(cardData) && DeckSize >= 30)
+        {
+            Debug.Log("The deck already contains 30 regular cards.");
             return;
         }
         CardInDeckUI instance = Instantiate(listing, transform);
@@ -159,10 +167,66 @@ public class DeckBuilderDeck : MonoBehaviour
 
     private void RefreshSaveButton()
     {
-        int countedCards = GameManager.DEBUG ? cards.Count : DeckSize;
-        deckButton.enabled = countedCards == 30;
-        string abilitySuffix = !GameManager.DEBUG && HasAbility() ? " + Schopnost" : string.Empty;
-        deckButton.GetComponentInChildren<TextMeshProUGUI>().text = $"Save Deck ({countedCards}/30{abilitySuffix})";
+        deckButton.enabled = DeckSize == 30;
+        deckButton.GetComponentInChildren<TextMeshProUGUI>().text = $"Save Deck ({DeckSize}/30)";
+        bool hasAbility = HasAbility();
+        if (abilityTick != null) abilityTick.SetActive(hasAbility);
+        if (abilityCross != null) abilityCross.SetActive(!hasAbility);
+    }
+
+    private void CreateAbilityStatus()
+    {
+        GameObject status = new("Ability Status", typeof(RectTransform));
+        RectTransform statusRect = status.GetComponent<RectTransform>();
+        statusRect.SetParent(deckButton.transform, false);
+        statusRect.anchorMin = statusRect.anchorMax = new Vector2(0.5f, 0f);
+        statusRect.pivot = new Vector2(0.5f, 1f);
+        statusRect.anchoredPosition = new Vector2(0f, -8f);
+        statusRect.sizeDelta = new Vector2(220f, 30f);
+
+        GameObject labelObject = new("Schopnost Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.SetParent(statusRect, false);
+        labelRect.anchorMin = labelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        labelRect.sizeDelta = new Vector2(160f, 30f);
+        labelRect.anchoredPosition = new Vector2(-20f, 0f);
+        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.text = "Schopnost";
+        label.fontSize = 24f;
+        label.alignment = TextAlignmentOptions.Center;
+        label.raycastTarget = false;
+
+        abilityTick = CreateStatusIcon(statusRect, "Tick");
+        CreateStatusStroke(abilityTick.transform, new Vector2(-4f, -2f), new Vector2(10f, 3f), -45f, new Color(0.2f, 0.85f, 0.35f));
+        CreateStatusStroke(abilityTick.transform, new Vector2(3f, 0f), new Vector2(18f, 3f), 45f, new Color(0.2f, 0.85f, 0.35f));
+        abilityCross = CreateStatusIcon(statusRect, "Cross");
+        CreateStatusStroke(abilityCross.transform, Vector2.zero, new Vector2(18f, 3f), 45f, new Color(0.9f, 0.25f, 0.25f));
+        CreateStatusStroke(abilityCross.transform, Vector2.zero, new Vector2(18f, 3f), -45f, new Color(0.9f, 0.25f, 0.25f));
+    }
+
+    private static GameObject CreateStatusIcon(RectTransform parent, string name)
+    {
+        GameObject icon = new(name, typeof(RectTransform));
+        RectTransform rect = icon.GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = new Vector2(85f, 0f);
+        rect.sizeDelta = new Vector2(24f, 24f);
+        return icon;
+    }
+
+    private static void CreateStatusStroke(Transform parent, Vector2 position, Vector2 size, float angle, Color color)
+    {
+        GameObject stroke = new("Stroke", typeof(RectTransform), typeof(Image));
+        RectTransform rect = stroke.GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+        rect.localRotation = Quaternion.Euler(0f, 0f, angle);
+        Image image = stroke.GetComponent<Image>();
+        image.color = color;
+        image.raycastTarget = false;
     }
 
     private void UpdateActiveClass()

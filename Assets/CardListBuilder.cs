@@ -29,7 +29,8 @@ public class CardListBuilder : MonoBehaviour
         foreach (var item in cards)
         {
             if (item.Value.type.EndsWith("token", StringComparison.OrdinalIgnoreCase)) continue;
-            if (!GameManager.DEBUG && item.Value.scripts.Count == 0) continue;
+            if (!GameManager.DEBUG && item.Value.scripts.Count == 0
+                && !string.Equals(item.Value.type, "Schopnost", StringComparison.OrdinalIgnoreCase)) continue;
             CardDeckbuilderListing instance = Instantiate(CardListingPrefab, transform);
             listings.Add(instance);
             instance.name = item.Value.name;

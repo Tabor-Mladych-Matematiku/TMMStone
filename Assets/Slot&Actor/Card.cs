@@ -56,7 +56,8 @@ namespace CardGame
         {
             Minion,
             Spell,
-            Field
+            Field,
+            Ability
         }
         public int mana;
         public int ID { get; private set; }
@@ -66,6 +67,8 @@ namespace CardGame
         Image sr;
         [SerializeField] Image playableOutline;
         [SerializeField] Image cardArt;
+        [SerializeField] Image textBox;
+        [SerializeField] Image classImage;
         [SerializeField] Image CardFrame;
         [SerializeField] Color commonColor = Color.gray;
         [SerializeField] Color rareColor = Color.blue;
@@ -82,6 +85,9 @@ namespace CardGame
         public string EffectText { get; private set; }
         public string CardTagText { get; private set; }
         public string Rarity { get; private set; }
+        public string CardClass { get; private set; }
+        public Sprite ClassSprite { get; private set; }
+        static readonly Dictionary<string, Sprite> classSpriteCache = new();
         bool hidden;
         public Vector3 standardScale;
         public int[] stats;
@@ -184,6 +190,8 @@ namespace CardGame
             mana = data.cost;
             cardname = data.name;
             Rarity = data.rarity;
+            CardClass = data.Class;
+            ClassSprite = LoadClassSprite(CardClass);
             cardTags = new HashSet<CardTag>(data.tags);
             EffectText = data.effect;
             string tags = string.Join(", ", cardTags);
@@ -208,6 +216,10 @@ namespace CardGame
                 case "Pole":
                     cardType = CardType.Field;
                     break;
+                case "Schopnost":
+                    cardType = CardType.Ability;
+                    Debug.Log("Schopnost not implemented yet.");
+                    break;
                 default: throw new Exception("Unknown cardtype: " + data.type);
             }
             expansion = CDJsonUtils.expansionMapping.TryGetValue(data.expansion, out string mappedExpansion)
@@ -216,6 +228,12 @@ namespace CardGame
             if (cardNameLabel != null) cardNameLabel.text = cardname;
             if (CardFrame != null)
                 CardFrame.color = GetRarityColor(Rarity, commonColor, rareColor, epicColor, orgColor);
+            if (textBox != null) textBox.color = GetClassColor(CardClass);
+            if (classImage != null)
+            {
+                classImage.sprite = ClassSprite;
+                classImage.enabled = ClassSprite != null;
+            }
             if (manaCostLabel != null) UpdateManaCostLabel(manaCostLabel, mana);
             if (attackLabel != null) attackLabel.text = cardType == CardType.Minion ? data.attack : string.Empty;
             if (healthLabel != null) healthLabel.text = cardType == CardType.Minion ? data.health : string.Empty;
@@ -504,6 +522,12 @@ namespace CardGame
             sr.sprite = source.cardBack;
             if (cardArt != null) cardArt.sprite = source.ArtSprite;
             if (CardFrame != null && source.CardFrame != null) CardFrame.color = source.CardFrame.color;
+            if (textBox != null) textBox.color = GetClassColor(source.CardClass);
+            if (classImage != null)
+            {
+                classImage.sprite = source.ClassSprite;
+                classImage.enabled = source.ClassSprite != null;
+            }
             source.UpdateManaCost();
             CopyLabel(manaCostLabel, source.manaCostLabel);
             CopyLabel(cardNameLabel, source.cardNameLabel);
@@ -530,6 +554,28 @@ namespace CardGame
                 case "Org": return org;
                 default: return common;
             }
+        }
+        internal static Color GetClassColor(string cardClass)
+        {
+            switch (cardClass)
+            {
+                case "Fyzik": return new Color32(246, 163, 179, 255);
+                case "Inženýr": return new Color32(255, 241, 166, 255);
+                case "Chemik": return new Color32(205, 85, 234, 255);
+                case "Informatik": return new Color32(171, 213, 147, 255);
+                case "Matematik": return new Color32(85, 197, 234, 255);
+                default: return new Color32(150, 150, 150, 255);
+            }
+        }
+        private static Sprite LoadClassSprite(string cardClass)
+        {
+            if (string.IsNullOrEmpty(cardClass) || cardClass == "Neutral") return null;
+            string fileName = cardClass == "Inženýr" ? "Inzenyr" : cardClass;
+            if (classSpriteCache.TryGetValue(fileName, out Sprite sprite)) return sprite;
+            sprite = Resources.Load<Sprite>($"Grafika/{fileName}");
+            classSpriteCache[fileName] = sprite;
+            if (sprite == null) Debug.LogWarning($"Missing class image: Assets/Resources/Grafika/{fileName}.png");
+            return sprite;
         }
         public void OnMouseExit()
         {

@@ -9,6 +9,8 @@ namespace CardGame
         [SerializeField] Image cardBack;
         [SerializeField] Image playableOutline;
         [SerializeField] Image cardArt;
+        [SerializeField] Image textBox;
+        [SerializeField] Image classImage;
         [SerializeField] Image CardFrame;
         [SerializeField] Color commonColor = Color.gray;
         [SerializeField] Color rareColor = Color.blue;
@@ -34,6 +36,12 @@ namespace CardGame
             if (cardBack != null) cardBack.sprite = card.cardBack;
             if (playableOutline != null) playableOutline.enabled = false;
             RefreshArt(card);
+            if (textBox != null) textBox.color = Card.GetClassColor(card.CardClass);
+            if (classImage != null)
+            {
+                classImage.sprite = card.ClassSprite;
+                classImage.enabled = card.ClassSprite != null;
+            }
             if (CardFrame != null)
                 CardFrame.color = Card.GetRarityColor(card.Rarity, commonColor, rareColor, epicColor, orgColor);
             if (cardNameLabel != null) cardNameLabel.text = card.cardname;
