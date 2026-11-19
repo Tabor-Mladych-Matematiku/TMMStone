@@ -40,12 +40,22 @@ public class TMMStoneRelay : MonoBehaviour
             return null;
         }
 
+#if UNITY_WEBGL && !UTP_TRANSPORT_2_0_ABOVE
+        Debug.LogError("WebGL Relay requires Unity Transport 2.0 or later with WebSockets support.");
+        return null;
+#else
+
         try
         {
             Allocation allocation = await RelayService.Instance.CreateAllocationAsync(1);
             string joinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
 
+#if UTP_TRANSPORT_2_0_ABOVE
+            transport.UseWebSockets = true;
+            transport.SetRelayServerData(new(allocation, "wss"));
+#else
             transport.SetRelayServerData(new(allocation, "dtls"));
+#endif
 
             if (!NetworkManager.Singleton.StartHost())
             {
@@ -56,6 +66,7 @@ public class TMMStoneRelay : MonoBehaviour
             return joinCode;
         }
         catch (RelayServiceException e) { Debug.Log(e);return null; }
+#endif
     }
     public async Task<bool> JoinRelay(string code)
     {
@@ -72,6 +83,11 @@ public class TMMStoneRelay : MonoBehaviour
             return false;
         }
 
+#if UNITY_WEBGL && !UTP_TRANSPORT_2_0_ABOVE
+        Debug.LogError("WebGL Relay requires Unity Transport 2.0 or later with WebSockets support.");
+        return false;
+#else
+
         const int maxAttempts = 3;
         for (int attempt = 1; attempt <= maxAttempts; attempt++)
         {
@@ -80,7 +96,12 @@ public class TMMStoneRelay : MonoBehaviour
                 Debug.Log($"Joining Relay with code {code} (attempt {attempt}/{maxAttempts}).");
                 JoinAllocation joinAllocation = await RelayService.Instance.JoinAllocationAsync(code);
 
+#if UTP_TRANSPORT_2_0_ABOVE
+                transport.UseWebSockets = true;
+                transport.SetRelayServerData(new(joinAllocation, "wss"));
+#else
                 transport.SetRelayServerData(new(joinAllocation, "dtls"));
+#endif
                 if (!NetworkManager.Singleton.StartClient())
                 {
                     Debug.LogError("Failed to start the Relay client.");
@@ -100,5 +121,6 @@ public class TMMStoneRelay : MonoBehaviour
             }
         }
         return false;
+#endif
     }
 }
