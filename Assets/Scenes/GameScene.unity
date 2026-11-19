@@ -14718,10 +14718,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.73469555, g: 0.8679245, b: 0, a: 1}
-    m_HighlightedColor: {r: 0.97811866, g: 1, b: 0.03459108, a: 1}
-    m_PressedColor: {r: 0.37252048, g: 0.44025147, b: 0, a: 1}
-    m_SelectedColor: {r: 0.73333335, g: 0.86666673, b: 0, a: 1}
+    m_NormalColor: {r: 1, g: 0.75, b: 0, a: 1}
+    m_HighlightedColor: {r: 1, g: 0.9, b: 0.15, a: 1}
+    m_PressedColor: {r: 0.55, g: 0.4, b: 0, a: 1}
+    m_SelectedColor: {r: 1, g: 0.75, b: 0, a: 1}
     m_DisabledColor: {r: 0.5849056, g: 0.5849056, b: 0.5849056, a: 0.5019608}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1

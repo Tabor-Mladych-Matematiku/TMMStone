@@ -286,6 +286,7 @@ namespace CardGame
         private AsyncOperationHandle<GameObject> cardPrefabHandle;
         private bool prefabsReady;
         public Button EndTurnBtn;
+        private bool? endTurnHasAvailableActions;
         private GameObject targetingArrow;
         private LineRenderer targetingArrowShaft;
         private LineRenderer targetingArrowHeadLeft;
@@ -571,6 +572,8 @@ namespace CardGame
 
         private void Update()
         {
+            UpdateEndTurnButtonColor();
+
             if (cursor is Card targetingCard
                 && targetingCard.IsChoosingPlayTarget
                 && Input.GetMouseButtonDown(1))
@@ -602,6 +605,34 @@ namespace CardGame
 
             HideTargetingArrow();
             cursor.transform.position = new(mousePosition.x, mousePosition.y);
+        }
+
+        private void UpdateEndTurnButtonColor()
+        {
+            if (EndTurnBtn == null || HandSlots[P.P1][0] == null) return;
+
+            bool hasAvailableActions = !gameEnding && OnTurn
+                && (GetCardsInHandOwnedBy(P.P1).Any(card => card.CanBePlayedFromHand)
+                    || GetAllMinionsOwnedBy(P.P1).Any(minion => minion.CanAttackNow));
+            if (endTurnHasAvailableActions == hasAvailableActions) return;
+            endTurnHasAvailableActions = hasAvailableActions;
+
+            ColorBlock colors = EndTurnBtn.colors;
+            if (hasAvailableActions)
+            {
+                colors.normalColor = new Color(1f, 0.75f, 0f);
+                colors.highlightedColor = new Color(1f, 0.9f, 0.15f);
+                colors.pressedColor = new Color(0.55f, 0.4f, 0f);
+                colors.selectedColor = colors.normalColor;
+            }
+            else
+            {
+                colors.normalColor = new Color(0.73469555f, 0.8679245f, 0f);
+                colors.highlightedColor = new Color(0.97811866f, 1f, 0.03459108f);
+                colors.pressedColor = new Color(0.37252048f, 0.44025147f, 0f);
+                colors.selectedColor = new Color(0.73333335f, 0.86666673f, 0f);
+            }
+            EndTurnBtn.colors = colors;
         }
 
         internal void SetMinionTargeting(bool active)

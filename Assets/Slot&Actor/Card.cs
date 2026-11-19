@@ -165,12 +165,16 @@ namespace CardGame
         {
             if (playableOutline == null || GameManager.Instance == null) return;
 
-            bool inOwnedHand = !Hidden
+            playableOutline.enabled = CanBePlayedFromHand;
+        }
+
+        public bool CanBePlayedFromHand
+        {
+            get => GameManager.Instance != null
+                && !Hidden
                 && transform.parent != null
                 && transform.parent.TryGetComponent(out HandSlot handSlot)
-                && handSlot.Owner == GameManager.P.P1;
-
-            playableOutline.enabled = inOwnedHand
+                && handSlot.Owner == GameManager.P.P1
                 && GameManager.Instance.OnTurn
                 && GameManager.Instance.IsCardPlayable(this, GameManager.P.P1);
         }

@@ -403,12 +403,14 @@ namespace CardGame
         {
             if (attackReadyOutline == null || GameManager.Instance == null) return;
 
-            bool canAttackNow = GameManager.Instance.OnTurn
+            attackReadyOutline.enabled = CanAttackNow;
+        }
+
+        public bool CanAttackNow => GameManager.Instance != null
+                && GameManager.Instance.OnTurn
                 && Owner == GameManager.P.P1
                 && CanAttack
                 && Attack != 0;
-            attackReadyOutline.enabled = canAttackNow;
-        }
 
         public bool IsTargetValid(TableActor target)
         {
