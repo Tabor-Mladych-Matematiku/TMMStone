@@ -24,12 +24,8 @@ public static class CardArtAddressablesMigration
         try
         {
             EnsureFolder("Assets", "CardArt");
-            EnsureFolder(Root, "CardFaces");
             EnsureFolder(Root, "CardPlainImages");
 
-            MoveIfPresent("Assets/Resources/CardData/V2", $"{Root}/CardFaces/V2");
-            MoveIfPresent("Assets/Resources/CardData/GULAG", $"{Root}/CardFaces/GULAG");
-            MoveIfPresent("Assets/Resources/CardData/card-back.png", $"{Root}/CardFaces/card-back.png");
             MoveIfPresent("Assets/Resources/CardPlainImages/V2", $"{Root}/CardPlainImages/V2");
             MoveIfPresent("Assets/Resources/CardPlainImages/GULAG", $"{Root}/CardPlainImages/GULAG");
         }
@@ -44,11 +40,8 @@ public static class CardArtAddressablesMigration
         if (settings == null)
             throw new InvalidOperationException("Addressable Asset Settings are missing.");
 
-        ConfigureGroup(settings, "Card Faces V2", $"{Root}/CardFaces/V2", "card-face/V2");
-        ConfigureGroup(settings, "Card Faces GULAG", $"{Root}/CardFaces/GULAG", "card-face/GULAG");
         ConfigureGroup(settings, "Card Plain V2", $"{Root}/CardPlainImages/V2", "card-plain/V2");
         ConfigureGroup(settings, "Card Plain GULAG", $"{Root}/CardPlainImages/GULAG", "card-plain/GULAG");
-        ConfigureSingleAsset(settings, "Card Faces V2", $"{Root}/CardFaces/card-back.png", "card-face/card-back");
 
         settings.BuildAddressablesWithPlayerBuild = AddressableAssetSettings.PlayerBuildOption.BuildWithPlayer;
         EditorUtility.SetDirty(settings);
@@ -60,8 +53,8 @@ public static class CardArtAddressablesMigration
     {
         if (AssetDatabase.IsValidFolder("Assets/Resources/CardData/V2")
             || AssetDatabase.IsValidFolder("Assets/Resources/CardPlainImages/V2")
-            || (AssetDatabase.IsValidFolder($"{Root}/CardFaces/V2")
-                && AddressableAssetSettingsDefaultObject.Settings?.FindGroup("Card Faces V2") == null))
+            || (AssetDatabase.IsValidFolder($"{Root}/CardPlainImages/V2")
+                && AddressableAssetSettingsDefaultObject.Settings?.FindGroup("Card Plain V2") == null))
             Run();
     }
 
@@ -94,17 +87,6 @@ public static class CardArtAddressablesMigration
         }
 
         return artName;
-    }
-
-    private static void ConfigureSingleAsset(
-        AddressableAssetSettings settings,
-        string groupName,
-        string path,
-        string address)
-    {
-        string guid = AssetDatabase.AssetPathToGUID(path);
-        if (string.IsNullOrEmpty(guid)) return;
-        settings.CreateOrMoveEntry(guid, GetOrCreateRemoteGroup(settings, groupName)).address = address;
     }
 
     private static AddressableAssetGroup GetOrCreateRemoteGroup(AddressableAssetSettings settings, string groupName)

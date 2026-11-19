@@ -24,10 +24,6 @@ namespace CardGame
             isExperiment = c.IsExperiment;
             if (isExperiment && Owner==GameManager.P.P2) {
                 graphic.sprite = c.cardBack;
-                CardArt.Load("card-face/card-back", sprite =>
-                {
-                    if (this != null && sprite != null) graphic.sprite = sprite;
-                });
             }
         }
     }

@@ -178,7 +178,7 @@ namespace CardGame
             label.text = currentManaCost.ToString();
             label.color = currentManaCost < mana ? Color.green : currentManaCost > mana ? Color.red : Color.white;
         }
-        public Card Initialize(CardData.CardData data, int id = -1)
+        public Card Initialize(CardData.CardData data, int id = -1, bool loadGameplay = true)
         {
             ID = id;
             mana = data.cost;
@@ -188,12 +188,13 @@ namespace CardGame
             EffectText = data.effect;
             string tags = string.Join(", ", cardTags);
             CardTagText = string.IsNullOrEmpty(tags) ? data.displayType : $"{data.displayType} - {tags}";
+            stats = null;
+            IsExperiment = false;
             switch (data.type)
             {
                 case "Token":
                 case "Jednotka":
                     cardType = CardType.Minion;
-                    TableActorPrefab = GetLoadedSharedAsset(minionPrefabHandle, MinionAddressable);
                     stats = new int[2] { int.Parse(data.attack), int.Parse(data.health) };
                     break;
                 case "Spelltoken":
@@ -201,19 +202,17 @@ namespace CardGame
                     cardType = CardType.Spell;
                     break;
                 case "Experiment":
-                    // Experiments use every ordinary spell rule/event, but resolve by
-                    // leaving a hidden Effect instead of executing an immediate script.
                     cardType = CardType.Spell;
                     IsExperiment = true;
                     break;
                 case "Pole":
                     cardType = CardType.Field;
-                    TableActorPrefab = GetLoadedSharedAsset(fieldPrefabHandle, FieldAddressable);
                     break;
                 default: throw new Exception("Unknown cardtype: " + data.type);
             }
-            EffectPrefab = GetLoadedSharedAsset(effectPrefabHandle, EffectAddressable);
-
+            expansion = CDJsonUtils.expansionMapping.TryGetValue(data.expansion, out string mappedExpansion)
+                ? mappedExpansion
+                : "Tokeny";
             if (cardNameLabel != null) cardNameLabel.text = cardname;
             if (CardFrame != null)
                 CardFrame.color = GetRarityColor(Rarity, commonColor, rareColor, epicColor, orgColor);
@@ -222,29 +221,32 @@ namespace CardGame
             if (healthLabel != null) healthLabel.text = cardType == CardType.Minion ? data.health : string.Empty;
             if (cardTagsLabel != null) cardTagsLabel.text = CardTagText;
             if (effectLabel != null) effectLabel.text = EffectText;
-            expansion = "Tokeny";
-            if (CDJsonUtils.expansionMapping.ContainsKey(data.expansion)) expansion = CDJsonUtils.expansionMapping[data.expansion];
+            Image artImage = cardArt;
             CardArt.Load(CardArt.PlainAddress(expansion, cardname), sprite =>
             {
-                if (this == null || sprite == null) return;
-                if (cardArt != null) cardArt.sprite = sprite;
+                if (artImage == null || sprite == null) return;
+                artImage.sprite = sprite;
                 if (GameManager.Instance != null && GameManager.Instance.CardHighlighter != null)
                     GameManager.Instance.CardHighlighter.RefreshArt(this);
             });
 
+            if (!loadGameplay) return this;
+            if (cardType == CardType.Minion)
+                TableActorPrefab = GetLoadedSharedAsset(minionPrefabHandle, MinionAddressable);
+            else if (cardType == CardType.Field)
+                TableActorPrefab = GetLoadedSharedAsset(fieldPrefabHandle, FieldAddressable);
+            EffectPrefab = GetLoadedSharedAsset(effectPrefabHandle, EffectAddressable);
+
             if (data.scripts != null)
             {
-                Assembly asm = Assembly.Load("CardScripts"); 
+                Assembly asm = Assembly.Load("CardScripts");
                 foreach (var script in data.names)
                 {
                     Type cardScript = asm.GetType(script);
                     scriptTypes.Add(cardScript);
                     CardScriptBase component = (CardScriptBase)gameObject.AddComponent(cardScript);
                     if (component is TargetableCardScriptBase)
-                    {
                         Targetted = true;
-                    }
-                    //((CardScriptBase)cmp).Initialize(script); Figure out how to pass args (Eh. Wont work. CardScriptBase is in a different assembly which we cannot reference since it references us.)
                 }
             }
             return this;

@@ -12,7 +12,6 @@ namespace CardGame
     {
         private static readonly Dictionary<string, AsyncOperationHandle<Sprite>> Handles = new();
 
-        public static string FaceAddress(string expansion, string cardName) => $"card-face/{expansion}/{ArtName(cardName)}";
         public static string PlainAddress(string expansion, string cardName) => $"card-plain/{expansion}/{ArtName(cardName)}";
 
         private static string ArtName(string cardName)

@@ -8,6 +8,7 @@ using System;
 public class CardListBuilder : MonoBehaviour
 {
     [SerializeField] CardDeckbuilderListing CardListingPrefab;
+    [SerializeField] Card CardVisualPrefab;
     [SerializeField] DeckBuilderDeck deckBuilderDeck;
     readonly List<CardDeckbuilderListing> listings = new();
 
@@ -32,7 +33,7 @@ public class CardListBuilder : MonoBehaviour
             CardDeckbuilderListing instance = Instantiate(CardListingPrefab, transform);
             listings.Add(instance);
             instance.name = item.Value.name;
-            instance.Instantiate(item.Key,item.Value).GetComponent<Button>().onClick.AddListener(()=> {
+            instance.Initialize(item.Value, CardVisualPrefab).GetComponent<Button>().onClick.AddListener(()=> {
                 Debug.Log("Pressed: "+item.Value.name);
                 deckBuilderDeck.AddCard(item.Key,item.Value);
             });

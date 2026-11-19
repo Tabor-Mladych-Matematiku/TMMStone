@@ -415,6 +415,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   CardListingPrefab: {fileID: 1542557875333674312, guid: e34ce7f303e1c9f46956b94456f82693, type: 3}
+  CardVisualPrefab: {fileID: 3849663704805463227, guid: 89b0f49abe8d020468972ad19d105dd6, type: 3}
   deckBuilderDeck: {fileID: 560341100}
 --- !u!1 &264029300
 GameObject:
