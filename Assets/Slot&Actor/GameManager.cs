@@ -18,7 +18,6 @@ using static CardGame.Card;
 
 namespace CardGame
 {
-
     public static class Extensions
     {
         /// <summary>
@@ -419,6 +418,7 @@ namespace CardGame
         }
         public P PlayerOnTurn { get => OnTurn ? P.P1 : P.P2; }
         public GameObject LoadingScreen;
+        private LoadingProgressBar loadingProgressBar;
         public RawImage CardHighlighter;
 
         private void Awake()
@@ -488,19 +488,37 @@ namespace CardGame
             HPCounters[P.P1].Death += (_, _) => GameManager_PlayerDeath(P.P1);
             HPCounters[P.P2].Death += (_, _) => GameManager_PlayerDeath(P.P2);
             //Load cards
+            SetLoadingProgress(0.02f, "Loading card data...");
             cardPrefabHandle = Addressables.LoadAssetAsync<GameObject>(CardAddressable.RuntimeKey);
             CardDatabase = CDJsonUtils.LoadCardDatabase();
 
-            yield return cardPrefabHandle;
+            while (!cardPrefabHandle.IsDone)
+            {
+                SetLoadingProgress(0.02f + 0.13f * cardPrefabHandle.GetDownloadStatus().Percent,
+                    "Loading card data...");
+                yield return null;
+            }
             if (cardPrefabHandle.Status != AsyncOperationStatus.Succeeded)
                 throw new Exception($"Could not load the Addressable card prefab: {CardAddressable.RuntimeKey}");
 
             CardPrefab = cardPrefabHandle.Result;
-            yield return Card.PreloadSharedAssets(CardPrefab.GetComponent<Card>());
-            yield return CardArt.Preload(GetCardArtAddresses());
+            yield return Card.PreloadSharedAssets(CardPrefab.GetComponent<Card>(),
+                progress => SetLoadingProgress(0.15f + 0.10f * progress, "Loading game pieces..."));
+            yield return CardArt.Preload(GetCardArtAddresses(),
+                progress => SetLoadingProgress(0.25f + 0.75f * progress, "Loading card artwork..."));
             prefabsReady = true;
+            SetLoadingProgress(1f, "Ready");
 
             //Debug.Log(CardDatabase);
+        }
+
+        private void SetLoadingProgress(float progress, string status)
+        {
+            if (LoadingScreen == null) return;
+
+            loadingProgressBar ??= LoadingScreen.GetComponent<LoadingProgressBar>()
+                ?? LoadingScreen.AddComponent<LoadingProgressBar>();
+            loadingProgressBar.SetProgress(progress, status);
         }
 
         private IEnumerable<string> GetCardArtAddresses()

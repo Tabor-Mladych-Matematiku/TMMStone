@@ -363,20 +363,30 @@ namespace CardGame
             return this;
         }
 
-        public static IEnumerator PreloadSharedAssets(Card prefab)
+        public static IEnumerator PreloadSharedAssets(Card prefab, Action<float> progress = null)
         {
-            yield return LoadSharedAsset(prefab.MinionAddressable, handle => minionPrefabHandle = handle);
-            yield return LoadSharedAsset(prefab.FieldAddressable, handle => fieldPrefabHandle = handle);
-            yield return LoadSharedAsset(prefab.EffectAddressable, handle => effectPrefabHandle = handle);
+            yield return LoadSharedAsset(prefab.MinionAddressable, handle => minionPrefabHandle = handle,
+                value => progress?.Invoke(value / 3f));
+            yield return LoadSharedAsset(prefab.FieldAddressable, handle => fieldPrefabHandle = handle,
+                value => progress?.Invoke((1f + value) / 3f));
+            yield return LoadSharedAsset(prefab.EffectAddressable, handle => effectPrefabHandle = handle,
+                value => progress?.Invoke((2f + value) / 3f));
+            progress?.Invoke(1f);
         }
 
         private static IEnumerator LoadSharedAsset(
             AssetReferenceGameObject reference,
-            Action<AsyncOperationHandle<GameObject>> setHandle)
+            Action<AsyncOperationHandle<GameObject>> setHandle,
+            Action<float> progress)
         {
             AsyncOperationHandle<GameObject> handle = Addressables.LoadAssetAsync<GameObject>(reference.RuntimeKey);
             setHandle(handle);
-            yield return handle;
+            while (!handle.IsDone)
+            {
+                progress?.Invoke(handle.GetDownloadStatus().Percent);
+                yield return null;
+            }
+            progress?.Invoke(1f);
 
             if (handle.Status != AsyncOperationStatus.Succeeded)
                 throw new Exception($"Could not load Addressable prefab: {reference.RuntimeKey}");

@@ -54,10 +54,11 @@ namespace CardGame
         /// Later consumers therefore receive an already completed handle instead of briefly
         /// displaying their prefab's placeholder artwork.
         /// </summary>
-        public static IEnumerator Preload(IEnumerable<string> addresses)
+        public static IEnumerator Preload(IEnumerable<string> addresses, Action<float> progress = null)
         {
             HashSet<string> uniqueAddresses = new(addresses);
             int pending = 0;
+            float reportedProgress = 0f;
 
             foreach (string address in uniqueAddresses)
             {
@@ -75,7 +76,24 @@ namespace CardGame
                 };
             }
 
-            yield return new WaitUntil(() => pending == 0);
+            while (pending > 0)
+            {
+                float completedOperations = 0f;
+                foreach (string address in uniqueAddresses)
+                {
+                    if (!Handles.TryGetValue(address, out AsyncOperationHandle<Sprite> handle)
+                        || !handle.IsValid()) continue;
+
+                    completedOperations += handle.IsDone ? 1f : handle.PercentComplete;
+                }
+
+                reportedProgress = Mathf.Max(reportedProgress,
+                    completedOperations / uniqueAddresses.Count);
+                progress?.Invoke(reportedProgress);
+                yield return null;
+            }
+
+            progress?.Invoke(1f);
         }
 
         public static void ReleaseAll()
