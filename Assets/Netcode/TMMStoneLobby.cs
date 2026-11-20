@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Lobbies;
@@ -16,6 +17,7 @@ public class TMMStoneLobby : MonoBehaviour
     public GameObject loadingScreen;
 
     public event EventHandler<LobbyUpdateEventArgs> OnLobbyUpdated;
+    public event Action OnAuthenticated;
     public class LobbyUpdateEventArgs
     {
         public Lobby lobby;
@@ -52,11 +54,17 @@ public class TMMStoneLobby : MonoBehaviour
             if (UnityServices.State == ServicesInitializationState.Uninitialized)
                 await UnityServices.InitializeAsync(opts);
 
-            Debug.Log("Unity Services Initialized");
+            Debug.Log("Unity Services ready.");
             if (!AuthenticationService.Instance.IsSignedIn)
+            {
                 await AuthenticationService.Instance.SignInAnonymouslyAsync();
-
-            Debug.Log("Signed in anonymously!");
+                Debug.Log("Signed in anonymously.");
+            }
+            else
+            {
+                Debug.Log("Already signed in.");
+            }
+            OnAuthenticated?.Invoke();
             ListLobbies();
         }
         catch (Exception e)
@@ -142,19 +150,19 @@ public class TMMStoneLobby : MonoBehaviour
             }
         }
     }
-    public async void CreateLobby(bool Private, string lobbyName)
+    public async Task<LobbyServiceException> CreateLobbyAsync(bool isPrivate, string lobbyName)
     {
         if (!LobbyUI.TryValidateLobbyName(lobbyName, out lobbyName, out string validationError))
         {
             Debug.LogWarning(validationError);
-            return;
+            return new LobbyServiceException(LobbyExceptionReason.ValidationError, validationError);
         }
 
         try
         {
             CreateLobbyOptions opts = new()
             {
-                IsPrivate = Private,
+                IsPrivate = isPrivate,
                 Player = GetPlayer(),
                 Data = new()
                 {
@@ -165,10 +173,12 @@ public class TMMStoneLobby : MonoBehaviour
             JoinedLobby = hostLobby;
             Debug.Log("Hosting lobby: " + hostLobby.Name + " Id: " + hostLobby.Id + " Code: " + hostLobby.LobbyCode);
             PrintPlayers(hostLobby);
+            return null;
         }
         catch (LobbyServiceException e)
         {
             Debug.Log(e);
+            return e;
         }
     }
     public async void ListLobbies()
@@ -206,7 +216,7 @@ public class TMMStoneLobby : MonoBehaviour
             Debug.Log(e);
         }
     }
-    public async void JoinLobbybyCode(string code)
+    public async Task<LobbyServiceException> JoinLobbyByCodeAsync(string code)
     {
         try
         {
@@ -217,10 +227,12 @@ public class TMMStoneLobby : MonoBehaviour
                 }
                 );
             PrintPlayers(JoinedLobby);
+            return null;
         }
         catch (LobbyServiceException e)
         {
             Debug.Log(e);
+            return e;
         }
     }
     public async void QuickJoin(/*string LobbyId*/)
