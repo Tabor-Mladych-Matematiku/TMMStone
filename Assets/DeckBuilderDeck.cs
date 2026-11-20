@@ -36,7 +36,6 @@ public class DeckBuilderDeck : MonoBehaviour
                 : CDJsonUtils.SanitizeToClassName(value);
             RefreshSaveButton();
         });
-        CreateBackButton();
         CreateAbilityStatus();
         RefreshSaveButton();
     }
@@ -102,6 +101,11 @@ public class DeckBuilderDeck : MonoBehaviour
         deckName = DefaultDeckName;
         deckNameInput.text = string.Empty;
         RefreshSaveButton();
+    }
+
+    public void ReturnToMenu()
+    {
+        SceneManager.LoadScene("MenuScene");
     }
 
     private bool CanAddCard(int cardID, CardData.CardData cardData, out string error)
@@ -247,21 +251,4 @@ public class DeckBuilderDeck : MonoBehaviour
         ClassChanged?.Invoke(ActiveClass);
     }
 
-    private void CreateBackButton()
-    {
-        Button backButton = Instantiate(deckButton, deckButton.transform.parent);
-        backButton.name = "BackButton";
-        backButton.enabled = true;
-        backButton.interactable = true;
-        backButton.onClick = new Button.ButtonClickedEvent();
-        backButton.onClick.AddListener(() => SceneManager.LoadScene("MenuScene"));
-        backButton.GetComponentInChildren<TextMeshProUGUI>().text = "Back";
-
-        RectTransform rect = backButton.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0, 1);
-        rect.anchorMax = new Vector2(0, 1);
-        rect.pivot = new Vector2(0, 1);
-        rect.anchoredPosition = new Vector2(20, -20);
-        rect.sizeDelta = new Vector2(140, 55);
-    }
 }
