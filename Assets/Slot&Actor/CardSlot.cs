@@ -56,14 +56,15 @@ namespace CardGame
         public void PlaceCard(Card c)
         {
             if (Occupied) throw new CardSlotException("Already occupied");
-            c.transform.SetParent(transform);
+            c.transform.SetParent(transform, false);
         }
         public Card GetCard() => transform.GetComponentInChildren<Card>();
         public Card PopCard()
         {
             Card c = transform.GetComponentInChildren<Card>(includeInactive: true);
             c.backupOwner = Owner;
-            c.transform.SetParent(null);
+            c.transform.localScale = c.standardScale;
+            c.transform.SetParent(null, false);
             return c;
         }
         public Minion GetMinion() => transform.GetComponentInChildren<Minion>();

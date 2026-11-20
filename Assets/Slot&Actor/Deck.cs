@@ -40,7 +40,7 @@ namespace CardGame
         public void Add(Card c)
         {
             pile.Cards.Add(c);
-            c.transform.SetParent(transform);
+            c.transform.SetParent(transform, false);
             c.transform.localPosition = new Vector3(UnityEngine.Random.Range(-1, 1), UnityEngine.Random.Range(-1, 1));
             c.Hidden = true;
             RefreshCounter();
@@ -51,7 +51,7 @@ namespace CardGame
             if (pile.Cards.Count == 0) return null;
             Card c = pile.Cards.First();
             pile.Cards.RemoveAt(0);
-            c.transform.SetParent(null);
+            c.transform.SetParent(null, false);
             RefreshCounter();
             pile.NotifyChanged();
             return c;
@@ -67,7 +67,7 @@ namespace CardGame
         public void Insert(int index, Card item)
         {
             pile.Cards.Insert(index, item);
-            item.transform.SetParent(transform);
+            item.transform.SetParent(transform, false);
             RefreshCounter();
             pile.NotifyChanged();
         }
@@ -116,7 +116,7 @@ namespace CardGame
         {
             if (pile.Cards.Remove(item))
             {
-                item.transform.parent = null;
+                item.transform.SetParent(null, false);
                 RefreshCounter();
                 pile.NotifyChanged();
                 return true;

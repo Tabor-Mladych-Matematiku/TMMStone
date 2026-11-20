@@ -1,11 +1,39 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 namespace CardGame
 {
-    public class Grave : MonoBehaviour, IList<Card>//TODO: might be better to have a list and not ask the tree about it all the time. Sounds effortfull
+    public class Grave : MonoBehaviour, IList<Card>, IPointerClickHandler
     {
         CardPile pile = new();
+        [SerializeField] private Sprite graveSprite;
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            Sprite imported = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(
+                "Assets/CardArt/CardFaces/grave.png");
+            if (imported != null) graveSprite = imported;
+        }
+#endif
+
+        private void Awake()
+        {
+            // Test graves can be ordinary GameObjects; the game scene graves are UI elements.
+            if (!TryGetComponent<RectTransform>(out _)) return;
+            Image image = GetComponent<Image>() ?? gameObject.AddComponent<Image>();
+            image.sprite = graveSprite;
+            image.preserveAspect = true;
+            image.raycastTarget = true;
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData.button == PointerEventData.InputButton.Left)
+                GravePreviewUI.Show(this);
+        }
 
 
         public Card this[int index] { get => pile.Cards[index]; set => throw new System.NotImplementedException(); }
@@ -25,10 +53,10 @@ namespace CardGame
 
         private void PlaceInGrave(Card item)
         {
-            item.transform.SetParent(transform);
-            item.transform.localPosition = new Vector3(Random.Range(-1, 1), Random.Range(-1, 1), 0);
-            item.standardScale = transform.localScale;
-            item.Hidden = false;
+            item.transform.SetParent(transform, false);
+            item.transform.localPosition = Vector3.zero;
+            item.Hidden = true;
+            item.GetComponent<Image>().enabled = false;
         }
         /// <summary>
         /// Destroys all Cards in grave
@@ -82,7 +110,9 @@ namespace CardGame
         {
             if (!pile.Cards.Remove(item)) return false;
 
-            item.transform.SetParent(null);
+            item.transform.SetParent(null, false);
+            item.GetComponent<Image>().enabled = true;
+            item.Hidden = false;
             pile.NotifyChanged();
             return true;
         }

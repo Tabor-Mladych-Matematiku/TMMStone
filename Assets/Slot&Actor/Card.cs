@@ -145,6 +145,12 @@ namespace CardGame
             Hidden = hidden;
             standardScale = transform.localScale;
         }
+        private void OnTransformParentChanged()
+        {
+            // A grave may share its pile with a deck. Restore cards when that deck draws them.
+            if (sr != null && (transform.parent == null || !transform.parent.TryGetComponent<Grave>(out _)))
+                sr.enabled = true;
+        }
         // Start is called before the first frame update
         private void Start()
         {
