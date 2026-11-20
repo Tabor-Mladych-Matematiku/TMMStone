@@ -722,6 +722,31 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 54e8a58803dda0047ac617615d277c0a
+    m_Address: "card-plain/GULAG/David, Osvoboditel"
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 50155ca2a997c934a9ca95ac36481162
+    m_Address: "card-plain/GULAG/Michal, Drti\u010d"
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: bfb3cec3cad760b4888e71de09a9c811
+    m_Address: "card-plain/GULAG/Roztr\u017eit\u00e1 dozorkyn\u011b"
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: ef1ce2d32b02ded4797e67dbf5ef002d
+    m_Address: "card-plain/GULAG/Trabant"
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 816246e30d9edb8419c9d7a0f058ed1b
+    m_Address: "card-plain/GULAG/V.I. Leni\u010dkin, v\u016fdce revoluce"
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 1740b00bacd1fe441b39de3739611fb2, type: 2}
   m_SchemaSet:
