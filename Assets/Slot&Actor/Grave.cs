@@ -57,6 +57,7 @@ namespace CardGame
             item.transform.localPosition = Vector3.zero;
             item.Hidden = true;
             item.GetComponent<Image>().enabled = false;
+            if (item.TryGetComponent(out Collider2D collider)) collider.enabled = false;
         }
         /// <summary>
         /// Destroys all Cards in grave
@@ -113,6 +114,7 @@ namespace CardGame
             item.transform.SetParent(null, false);
             item.GetComponent<Image>().enabled = true;
             item.Hidden = false;
+            if (item.TryGetComponent(out Collider2D collider)) collider.enabled = true;
             pile.NotifyChanged();
             return true;
         }

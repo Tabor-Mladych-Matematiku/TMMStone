@@ -67,15 +67,21 @@ namespace CardGame
             {
                 Card source = grave[i];
                 if (source == null) continue;
-                GameObject visual = Instantiate(GameManager.Instance.CardVisualPrefab, cards.transform);
+                RectTransform cell = new GameObject("CardCell", typeof(RectTransform)).GetComponent<RectTransform>();
+                cell.SetParent(cards.transform, false);
+                GameObject visual = Instantiate(GameManager.Instance.CardVisualPrefab, cell);
                 Card card = visual.GetComponent<Card>();
                 card.enabled = false;
                 card.SetVisualFrom(source);
                 Destroy(card);
+                if (visual.TryGetComponent(out Collider2D collider)) collider.enabled = false;
 
-                // GridLayoutGroup gives each card its cell size; scaling it as well
-                // makes the rendered card four times larger than its layout cell.
-                visual.transform.localScale = Vector3.one;
+                RectTransform cardRect = visual.GetComponent<RectTransform>();
+                cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 0.5f);
+                cardRect.anchoredPosition = Vector2.zero;
+                cardRect.localScale = Vector3.one * Mathf.Min(
+                    cards.cellSize.x / cardRect.rect.width,
+                    cards.cellSize.y / cardRect.rect.height);
                 foreach (Graphic graphic in visual.GetComponentsInChildren<Graphic>())
                     graphic.raycastTarget = false;
             }
