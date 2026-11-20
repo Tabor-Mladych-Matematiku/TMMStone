@@ -2557,6 +2557,17 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &209816059 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7339688868547183764, guid: 89b0f49abe8d020468972ad19d105dd6, type: 3}
+  m_PrefabInstance: {fileID: 926345974}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &236242829
 GameObject:
   m_ObjectHideFlags: 0
@@ -4062,6 +4073,17 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 399148031}
   m_CullTransparentMesh: 1
+--- !u!114 &403127480 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1656771472015030051, guid: 89b0f49abe8d020468972ad19d105dd6, type: 3}
+  m_PrefabInstance: {fileID: 926345974}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &408753889
 GameObject:
   m_ObjectHideFlags: 0
@@ -18228,6 +18250,8 @@ MonoBehaviour:
   textBox: {fileID: 926345976}
   classImage: {fileID: 926345975}
   CardFrame: {fileID: 7728238076473277279}
+  attackSymbol: {fileID: 209816059}
+  healthSymbol: {fileID: 403127480}
   commonColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   rareColor: {r: 0, g: 0, b: 1, a: 1}
   epicColor: {r: 0.5, g: 0, b: 0.5, a: 1}

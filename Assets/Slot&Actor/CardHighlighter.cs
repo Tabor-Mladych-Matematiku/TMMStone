@@ -12,6 +12,8 @@ namespace CardGame
         [SerializeField] Image textBox;
         [SerializeField] Image classImage;
         [SerializeField] Image CardFrame;
+        [SerializeField] Image attackSymbol;
+        [SerializeField] Image healthSymbol;
         [SerializeField] Color commonColor = Color.gray;
         [SerializeField] Color rareColor = Color.blue;
         [SerializeField] Color epicColor = new(0.5f, 0f, 0.5f);
@@ -44,6 +46,7 @@ namespace CardGame
             }
             if (CardFrame != null)
                 CardFrame.color = Card.GetRarityColor(card.Rarity, commonColor, rareColor, epicColor, orgColor);
+            Card.ApplyFrame(card.cardType, CardFrame, attackSymbol, healthSymbol);
             if (cardNameLabel != null) cardNameLabel.text = card.cardname;
             if (attackLabel != null)
                 attackLabel.text = card.cardType == Card.CardType.Minion ? card.stats[0].ToString() : string.Empty;

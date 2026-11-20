@@ -1454,6 +1454,8 @@ MonoBehaviour:
   textBox: {fileID: 20635218526747070}
   classImage: {fileID: 176924901384642673}
   CardFrame: {fileID: 5510133980600887088}
+  attackSymbol: {fileID: 7339688868547183764}
+  healthSymbol: {fileID: 1656771472015030051}
   commonColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
   rareColor: {r: 0, g: 0, b: 1, a: 1}
   epicColor: {r: 0.5, g: 0, b: 0.5, a: 1}

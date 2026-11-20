@@ -70,6 +70,8 @@ namespace CardGame
         [SerializeField] Image textBox;
         [SerializeField] Image classImage;
         [SerializeField] Image CardFrame;
+        [SerializeField] Image attackSymbol;
+        [SerializeField] Image healthSymbol;
         [SerializeField] Color commonColor = Color.gray;
         [SerializeField] Color rareColor = Color.blue;
         [SerializeField] Color epicColor = new(0.5f, 0f, 0.5f);
@@ -88,6 +90,8 @@ namespace CardGame
         public string CardClass { get; private set; }
         public Sprite ClassSprite { get; private set; }
         static readonly Dictionary<string, Sprite> classSpriteCache = new();
+        static Sprite minionFrameSprite;
+        static Sprite nonMinionFrameSprite;
         bool hidden;
         public Vector3 standardScale;
         public int[] stats;
@@ -238,6 +242,7 @@ namespace CardGame
             if (cardNameLabel != null) cardNameLabel.text = cardname;
             if (CardFrame != null)
                 CardFrame.color = GetRarityColor(Rarity, commonColor, rareColor, epicColor, orgColor);
+            ApplyFrame(cardType, CardFrame, attackSymbol, healthSymbol);
             if (textBox != null) textBox.color = GetClassColor(CardClass);
             if (classImage != null)
             {
@@ -532,6 +537,7 @@ namespace CardGame
             sr.sprite = source.cardBack;
             if (cardArt != null) cardArt.sprite = source.ArtSprite;
             if (CardFrame != null && source.CardFrame != null) CardFrame.color = source.CardFrame.color;
+            ApplyFrame(source.cardType, CardFrame, attackSymbol, healthSymbol);
             if (textBox != null) textBox.color = GetClassColor(source.CardClass);
             if (classImage != null)
             {
@@ -564,6 +570,19 @@ namespace CardGame
                 case "Org": return org;
                 default: return common;
             }
+        }
+        internal static void ApplyFrame(CardType type, Image frame, Image attack, Image health)
+        {
+            bool isMinion = type == CardType.Minion;
+            if (frame != null)
+            {
+                if (isMinion)
+                    frame.sprite = minionFrameSprite ??= Resources.Load<Sprite>("Grafika/Standard-Frame");
+                else
+                    frame.sprite = nonMinionFrameSprite ??= Resources.Load<Sprite>("Grafika/Standard-spell-Frame");
+            }
+            if (attack != null) attack.enabled = isMinion;
+            if (health != null) health.enabled = isMinion;
         }
         internal static Color GetClassColor(string cardClass)
         {
