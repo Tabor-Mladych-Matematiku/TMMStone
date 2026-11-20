@@ -7,4 +7,14 @@ public class MENUPlayButton : MonoBehaviour
     {
         SceneManager.LoadScene("GameScene");
     }
+
+    public void SwitchToAIMenu()
+    {
+        SceneManager.LoadScene("AIMenuScene");
+    }
+
+    public void SwitchToDeckBuilder()
+    {
+        SceneManager.LoadScene("DeckBuilderScene");
+    }
 }
