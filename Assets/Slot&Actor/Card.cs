@@ -45,7 +45,7 @@ namespace CardGame
             audioSource = GetComponent<AudioSource>();
         }
     }
-[RequireComponent(typeof(AudioSource))]
+    [RequireComponent(typeof(AudioSource))]
 
 
 
@@ -72,10 +72,6 @@ namespace CardGame
         [SerializeField] Image CardFrame;
         [SerializeField] Image attackSymbol;
         [SerializeField] Image healthSymbol;
-        [SerializeField] Color commonColor = Color.gray;
-        [SerializeField] Color rareColor = Color.blue;
-        [SerializeField] Color epicColor = new(0.5f, 0f, 0.5f);
-        [SerializeField] Color orgColor = Color.yellow;
         [SerializeField] TextMeshProUGUI manaCostLabel;
         [SerializeField] TextMeshProUGUI cardNameLabel;
         [SerializeField] TextMeshProUGUI attackLabel;
@@ -139,7 +135,7 @@ namespace CardGame
         /// <summary>
         /// Scripts reasign this to modify what is valid target
         /// </summary>
-        public Func<TableActor,bool> TargetValidator = (_) => true;//TODO: make this a list of functions
+        public Func<TableActor, bool> TargetValidator = (_) => true;//TODO: make this a list of functions
 
         internal override void Awake()
         {
@@ -165,7 +161,7 @@ namespace CardGame
             UpdateManaCost();
             UpdatePlayableOutline();
             if (GameManager.Instance.cursor != this) return;
-            if (!SafeZone.InSafeZone && !Targetted && cardType==CardType.Spell)
+            if (!SafeZone.InSafeZone && !Targetted && cardType == CardType.Spell)
             {
                 sr.color = new(0.5f, 1, 0.5f, 1);
             }
@@ -241,9 +237,11 @@ namespace CardGame
                 : "Tokeny";
             if (cardNameLabel != null) cardNameLabel.text = cardname;
             if (CardFrame != null)
-                CardFrame.color = GetRarityColor(Rarity, commonColor, rareColor, epicColor, orgColor);
+                CardFrame.color = Config.RarityColors[Rarity];
             ApplyFrame(cardType, CardFrame, attackSymbol, healthSymbol);
-            if (textBox != null) textBox.color = GetClassColor(CardClass);
+            if (textBox != null)
+                textBox.color = CardClass != null && Config.ClassColors.TryGetValue(CardClass, out Color classColor)
+                    ? classColor : Config.ClassColors["Neutral"];
             if (classImage != null)
             {
                 classImage.sprite = ClassSprite;
@@ -452,7 +450,7 @@ namespace CardGame
         {
             if (GameManager.Instance.cursor is Card targetingCard && targetingCard.IsChoosingPlayTarget) return;
             if (!GameManager.Instance.OnTurn || transform.parent.GetComponent<HandSlot>() == null) return;//Without visuals of failure
-            if (!GameManager.Instance.IsCardPlayable(this,GameManager.P.P1)) return;//Possibly with visual indication
+            if (!GameManager.Instance.IsCardPlayable(this, GameManager.P.P1)) return;//Possibly with visual indication
             GameManager.Instance.cursor = this;
             GetComponent<AudioSource>().Play();
         }
@@ -538,7 +536,7 @@ namespace CardGame
             if (cardArt != null) cardArt.sprite = source.ArtSprite;
             if (CardFrame != null && source.CardFrame != null) CardFrame.color = source.CardFrame.color;
             ApplyFrame(source.cardType, CardFrame, attackSymbol, healthSymbol);
-            if (textBox != null) textBox.color = GetClassColor(source.CardClass);
+            if (textBox != null && source.textBox != null) textBox.color = source.textBox.color;
             if (classImage != null)
             {
                 classImage.sprite = source.ClassSprite;
@@ -561,16 +559,6 @@ namespace CardGame
             destination.text = source.text;
             destination.color = source.color;
         }
-        internal static Color GetRarityColor(string rarity, Color common, Color rare, Color epic, Color org)
-        {
-            switch (rarity)
-            {
-                case "Rare": return rare;
-                case "Epic": return epic;
-                case "Org": return org;
-                default: return common;
-            }
-        }
         internal static void ApplyFrame(CardType type, Image frame, Image attack, Image health)
         {
             bool isMinion = type == CardType.Minion;
@@ -584,15 +572,6 @@ namespace CardGame
             if (attack != null) attack.enabled = isMinion;
             if (health != null) health.enabled = isMinion;
         }
-        internal static Color GetClassColor(string cardClass) => cardClass switch
-        {
-            "Fyzik" => (Color)new Color32(246, 163, 179, 255),
-            "Inženýr" => (Color)new Color32(255, 241, 166, 255),
-            "Chemik" => (Color)new Color32(205, 85, 234, 255),
-            "Informatik" => (Color)new Color32(171, 213, 147, 255),
-            "Matematik" => (Color)new Color32(85, 197, 234, 255),
-            _ => (Color)new Color32(150, 150, 150, 255),
-        };
         private static Sprite LoadClassSprite(string cardClass)
         {
             if (string.IsNullOrEmpty(cardClass) || cardClass == "Neutral") return null;

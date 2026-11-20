@@ -1,0 +1,16 @@
+{
+  "rarity": {
+    "Common": "#808080",
+    "Rare": "#0000FF",
+    "Epic": "#800080",
+    "Org": "#FFEB04"
+  },
+  "class": {
+    "Fyzik": "#F6A3B3",
+    "Inženýr": "#FFF1A6",
+    "Chemik": "#CD55EA",
+    "Informatik": "#ABD593",
+    "Matematik": "#55C5EA",
+    "Neutral": "#969696"
+  }
+}

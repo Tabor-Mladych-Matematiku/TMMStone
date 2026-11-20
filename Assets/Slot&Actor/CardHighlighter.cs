@@ -1,4 +1,5 @@
 using TMPro;
+using CardData;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -14,10 +15,6 @@ namespace CardGame
         [SerializeField] Image CardFrame;
         [SerializeField] Image attackSymbol;
         [SerializeField] Image healthSymbol;
-        [SerializeField] Color commonColor = Color.gray;
-        [SerializeField] Color rareColor = Color.blue;
-        [SerializeField] Color epicColor = new(0.5f, 0f, 0.5f);
-        [SerializeField] Color orgColor = Color.yellow;
         [SerializeField] TextMeshProUGUI manaCostLabel;
         [SerializeField] TextMeshProUGUI cardNameLabel;
         [SerializeField] TextMeshProUGUI attackLabel;
@@ -38,14 +35,16 @@ namespace CardGame
             if (cardBack != null) cardBack.sprite = card.cardBack;
             if (playableOutline != null) playableOutline.enabled = false;
             RefreshArt(card);
-            if (textBox != null) textBox.color = Card.GetClassColor(card.CardClass);
+            if (textBox != null)
+                textBox.color = card.CardClass != null && Config.ClassColors.TryGetValue(card.CardClass, out Color classColor)
+                    ? classColor : Config.ClassColors["Neutral"];
             if (classImage != null)
             {
                 classImage.sprite = card.ClassSprite;
                 classImage.enabled = card.ClassSprite != null;
             }
             if (CardFrame != null)
-                CardFrame.color = Card.GetRarityColor(card.Rarity, commonColor, rareColor, epicColor, orgColor);
+                CardFrame.color = Config.RarityColors[card.Rarity];
             Card.ApplyFrame(card.cardType, CardFrame, attackSymbol, healthSymbol);
             if (cardNameLabel != null) cardNameLabel.text = card.cardname;
             if (attackLabel != null)

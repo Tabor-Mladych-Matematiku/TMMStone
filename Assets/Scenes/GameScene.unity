@@ -18252,10 +18252,6 @@ MonoBehaviour:
   CardFrame: {fileID: 7728238076473277279}
   attackSymbol: {fileID: 209816059}
   healthSymbol: {fileID: 403127480}
-  commonColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
-  rareColor: {r: 0, g: 0, b: 1, a: 1}
-  epicColor: {r: 0.5, g: 0, b: 0.5, a: 1}
-  orgColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
   manaCostLabel: {fileID: 7401043816745996309}
   cardNameLabel: {fileID: 4681938731815849957}
   attackLabel: {fileID: 6002355816035403939}
