@@ -9,6 +9,19 @@ namespace CardGame
         public bool isExperiment = false;
         public int CardID { get; private set; }
         public string CardName { get; private set; }//TODO: Unneeded or to be placed into TableActor
+
+        public override void OnMouseEnter()
+        {
+            if (GameManager.Instance.cursor == null && Original != null)
+                GameManager.Instance.CardHighlighter?.Show(Original);
+        }
+
+        private void OnDestroy()
+        {
+            if (GameManager.Instance != null && Original != null)
+                GameManager.Instance.CardHighlighter?.Hide(Original);
+        }
+
         public void Destroy()
         {
             CardSlot slot = GetComponentInParent<CardSlot>();
