@@ -296,7 +296,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 385710777}
         m_TargetAssemblyTypeName: MENUPlayButton, Assembly-CSharp
-        m_MethodName: SwitchToGame
+        m_MethodName: SwitchToLobby
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

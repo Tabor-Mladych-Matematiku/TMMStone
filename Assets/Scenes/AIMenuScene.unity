@@ -841,6 +841,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 55547a01852ee7045bf9a52273461010, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  ownDeckDropdown: {fileID: 1780058375}
+  opponentDeckDropdown: {fileID: 440548011}
 --- !u!114 &385710778
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2952,7 +2954,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 1473703494}
         m_TargetAssemblyTypeName: MENUPlayButton, Assembly-CSharp
-        m_MethodName: SwitchToGame
+        m_MethodName: SwitchToMenu
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

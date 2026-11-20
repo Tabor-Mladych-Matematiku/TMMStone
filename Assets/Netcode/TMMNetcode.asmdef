@@ -2,6 +2,7 @@
     "name": "TMMNetcode",
     "rootNamespace": "",
     "references": [
+        "GUID:79b25dc763df0bf4ebce9f8ebf3e7341",
         "GUID:5540e30183c82e84b954c033c388e06c",
         "GUID:fe25561d224ed4743af4c60938a59d0b",
         "GUID:4c3f49d89436d478ea78315c03159dcc",

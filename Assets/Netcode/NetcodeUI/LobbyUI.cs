@@ -23,6 +23,7 @@ public class LobbyUI : MonoBehaviour
     [SerializeField] Button JoinByCodeButton;
     [SerializeField] Button QuickJoinButton;
     [SerializeField] TextMeshProUGUI ValidationMessage;
+    [SerializeField] TMP_Dropdown OwnDeckDropdown;
     public string PlayerName
     {
         get {
@@ -42,6 +43,10 @@ public class LobbyUI : MonoBehaviour
     }
     void Start()
     {
+        MatchDeckSelection.PlayOffline = false;
+        MatchDeckSelection.OpponentDeckData = null;
+        OwnDeckDropdown.ClearOptions();
+        OwnDeckDropdown.AddOptions(DeckStorage.GetDeckNames());
         EnsureJoinControls();
 
         CreateLobbyButton.onClick.AddListener(() =>
@@ -213,6 +218,9 @@ public class LobbyUI : MonoBehaviour
     }
     public void Hide() => gameObject.SetActive(false);
     public void Show() => gameObject.SetActive(true);
+    public string SelectedDeckData => OwnDeckDropdown.options.Count == 0
+        ? null
+        : DeckStorage.Read(OwnDeckDropdown.options[OwnDeckDropdown.value].text);
     void RefreshButtonClick()
     {
         TMMStoneLobby.Instance.ListLobbies();

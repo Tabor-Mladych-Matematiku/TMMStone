@@ -425,6 +425,8 @@ namespace CardGame
         private void Awake()
         {
             Instance = this;
+            if (MatchDeckSelection.OwnDeckData != null) OwnDeckData = MatchDeckSelection.OwnDeckData;
+            if (MatchDeckSelection.OpponentDeckData != null) AIDeckData = MatchDeckSelection.OpponentDeckData;
             EffSlots = new()
             {
                 {P.P1,new EffectSlot[maxEffSlots] },
@@ -444,7 +446,6 @@ namespace CardGame
         }
         private IEnumerator Start()
         {
-            RefreshDropdown();
             for (int i = 0; i < maxMinionSlots; i++)
             {
                 minionSlots[P.P1][i] = OwnMin.GetChild(i).GetComponent<MinionSlot>();
@@ -509,6 +510,11 @@ namespace CardGame
                 progress => SetLoadingProgress(0.25f + 0.75f * progress, "Loading card artwork..."));
             prefabsReady = true;
             SetLoadingProgress(1f, "Ready");
+            if (MatchDeckSelection.PlayOffline)
+            {
+                MatchDeckSelection.PlayOffline = false;
+                OnOfflineStart();
+            }
 
             //Debug.Log(CardDatabase);
         }
@@ -555,10 +561,12 @@ namespace CardGame
             // other peer before shutting down the transport.
             if (online) yield return _waitForSecondsRealtime0_5;
 
-            if (NetworkManager != null)
+            var networkManager = Unity.Netcode.NetworkManager.Singleton;
+            if (networkManager != null)
             {
-                NetworkManager.OnClientDisconnectCallback -= ClientDisconnected;
-                NetworkManager.Shutdown();
+                networkManager.OnClientDisconnectCallback -= ClientDisconnected;
+                networkManager.Shutdown();
+                Destroy(networkManager.gameObject);
             }
 
             Addressables.LoadSceneAsync("Assets/Scenes/ResultsScene.unity", LoadSceneMode.Single);
@@ -737,8 +745,7 @@ namespace CardGame
 
             int[] OwnDeckList;
             int[] OppDeckList;
-            LoadSelectedDecksData();
-            if (OwnDeckData == null || AIDeckData == null)//This uses decks from Assets and is Debug only
+            if (string.IsNullOrEmpty(OwnDeckData) || string.IsNullOrEmpty(AIDeckData))//This uses decks from Assets and is Debug only
             {//TODO: probably remove this and use the json from PlayerData
                 OwnDeckList = GetCardIDs((List<object>)MiniJson.JsonDecode(Resources.Load<TextAsset>("CardData/MyDeck").text));
                 OppDeckList = GetCardIDs((List<object>)MiniJson.JsonDecode(Resources.Load<TextAsset>("CardData/OppDeck").text));
@@ -792,9 +799,8 @@ namespace CardGame
             EndTurnBtn.onClick.AddListener(() => ToggleTurnServerRpc(new()));
             NetworkManager.OnClientDisconnectCallback += ClientDisconnected;
             //Load decks
-            LoadSelectedDecksData();
             int[] OwnDeckList = null;
-            if (OwnDeckData == null)//This uses decks from Assets and is Debug only
+            if (string.IsNullOrEmpty(OwnDeckData))//This uses decks from Assets and is Debug only
             {
                 string debugstringchoice = "MyDeck";
                 if (IsServer) debugstringchoice = "OppDeck";
@@ -1371,44 +1377,6 @@ namespace CardGame
             }
             return null;
         }
-        [SerializeField] private TMP_Dropdown OwnDeckDropdown;
-        [SerializeField] private TMP_Dropdown OppDeckDropdown;
-
-        private readonly List<string> savePaths = new();
-        public void RefreshDropdown()
-        {
-            OwnDeckDropdown.ClearOptions();
-            OppDeckDropdown.ClearOptions();
-            savePaths.Clear();
-
-            List<string> optionNames = new();
-
-            foreach (string deckName in DeckStorage.GetDeckNames())
-            {
-                savePaths.Add(deckName);
-                optionNames.Add(deckName);
-            }
-
-            if (optionNames.Count == 0)
-            {
-                optionNames.Add("<No Saves>");
-            }
-
-            OwnDeckDropdown.AddOptions(optionNames);
-            OppDeckDropdown.AddOptions(optionNames);
-        }
-        public void LoadSelectedDecksData()
-        {
-            if (savePaths.Count == 0)
-            {
-                Debug.Log("No save selected.");
-                return;
-            }
-
-            OwnDeckData = DeckStorage.Read(savePaths[OwnDeckDropdown.value]);
-            AIDeckData = DeckStorage.Read(savePaths[OppDeckDropdown.value]);
-        }
-
         public CharacterTargetIndex GetRandomTargetForCard(Card card, P player)
         {
             List<CardSlot> validTargets = (from DamageableActor c in AllCharacters

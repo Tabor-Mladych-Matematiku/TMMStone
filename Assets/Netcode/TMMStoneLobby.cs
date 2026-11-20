@@ -5,7 +5,9 @@ using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Lobbies;
 using Unity.Services.Lobbies.Models;
+using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class TMMStoneLobby : MonoBehaviour
 {
@@ -38,6 +40,7 @@ public class TMMStoneLobby : MonoBehaviour
     private float heartbeattimer;
     private float lobbyupdatetimer;
     private bool lobbyUpdateInProgress;
+    private bool gameSceneLoading;
     private string PlayerName { get => LobbyUI.Instance.PlayerName; }
     private const string KEY_START_GAME = nameof(KEY_START_GAME);
     public async void Authenticate()
@@ -115,6 +118,7 @@ public class TMMStoneLobby : MonoBehaviour
                         loadingScreen.SetActive(true);
                         if (!IsLobbyHost())
                         {
+                            MatchDeckSelection.OwnDeckData = LobbyUI.Instance.SelectedDeckData;
                             bool relayStarted = await TMMStoneRelay.Instance.JoinRelay(startGameData.Value);
                             if (!relayStarted)
                             {
@@ -299,6 +303,7 @@ public class TMMStoneLobby : MonoBehaviour
             {
                 try
                 {
+                    MatchDeckSelection.OwnDeckData = LobbyUI.Instance.SelectedDeckData;
                     loadingScreen.SetActive(true);
                     string relaycode = await TMMStoneRelay.Instance.CreateRelay();
                     if (string.IsNullOrEmpty(relaycode))
@@ -307,6 +312,7 @@ public class TMMStoneLobby : MonoBehaviour
                         Debug.LogError("Could not create or start the Relay host.");
                         return;
                     }
+                    NetworkManager.Singleton.OnClientConnectedCallback += StartGameWhenOpponentConnects;
                     Lobby lobby = await Lobbies.Instance.UpdateLobbyAsync(JoinedLobby.Id, new()
                     {
                         Data = new() {
@@ -328,6 +334,25 @@ public class TMMStoneLobby : MonoBehaviour
                 Debug.Log("Not Enough players to start a game");//Should not happen the button should be unpressable
             }
         }
+    }
+
+    private void StartGameWhenOpponentConnects(ulong clientId)
+    {
+        if (clientId == NetworkManager.Singleton.LocalClientId || gameSceneLoading) return;
+        gameSceneLoading = true;
+        SceneEventProgressStatus status = NetworkManager.Singleton.SceneManager.LoadScene("GameScene", LoadSceneMode.Single);
+        if (status != SceneEventProgressStatus.Started)
+        {
+            gameSceneLoading = false;
+            Debug.LogError($"Could not load GameScene: {status}");
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (NetworkManager.Singleton != null)
+            NetworkManager.Singleton.OnClientConnectedCallback -= StartGameWhenOpponentConnects;
+        if (Instance == this) Instance = null;
     }
 }
 
