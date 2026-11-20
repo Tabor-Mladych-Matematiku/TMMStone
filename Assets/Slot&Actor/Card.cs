@@ -584,26 +584,22 @@ namespace CardGame
             if (attack != null) attack.enabled = isMinion;
             if (health != null) health.enabled = isMinion;
         }
-        internal static Color GetClassColor(string cardClass)
+        internal static Color GetClassColor(string cardClass) => cardClass switch
         {
-            switch (cardClass)
-            {
-                case "Fyzik": return new Color32(246, 163, 179, 255);
-                case "Inženýr": return new Color32(255, 241, 166, 255);
-                case "Chemik": return new Color32(205, 85, 234, 255);
-                case "Informatik": return new Color32(171, 213, 147, 255);
-                case "Matematik": return new Color32(85, 197, 234, 255);
-                default: return new Color32(150, 150, 150, 255);
-            }
-        }
+            "Fyzik" => (Color)new Color32(246, 163, 179, 255),
+            "Inženýr" => (Color)new Color32(255, 241, 166, 255),
+            "Chemik" => (Color)new Color32(205, 85, 234, 255),
+            "Informatik" => (Color)new Color32(171, 213, 147, 255),
+            "Matematik" => (Color)new Color32(85, 197, 234, 255),
+            _ => (Color)new Color32(150, 150, 150, 255),
+        };
         private static Sprite LoadClassSprite(string cardClass)
         {
             if (string.IsNullOrEmpty(cardClass) || cardClass == "Neutral") return null;
-            string fileName = cardClass == "Inženýr" ? "Inzenyr" : cardClass;
-            if (classSpriteCache.TryGetValue(fileName, out Sprite sprite)) return sprite;
-            sprite = Resources.Load<Sprite>($"Grafika/{fileName}");
-            classSpriteCache[fileName] = sprite;
-            if (sprite == null) Debug.LogWarning($"Missing class image: Assets/Resources/Grafika/{fileName}.png");
+            if (classSpriteCache.TryGetValue(cardClass, out Sprite sprite)) return sprite;
+            sprite = Resources.Load<Sprite>($"Grafika/{cardClass}");
+            classSpriteCache[cardClass] = sprite;
+            if (sprite == null) Debug.LogWarning($"Missing class image: Assets/Resources/Grafika/{cardClass}.png");
             return sprite;
         }
         public void OnMouseExit()
