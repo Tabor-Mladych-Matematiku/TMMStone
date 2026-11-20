@@ -1015,6 +1015,7 @@ namespace CardGame
 
         public bool IsCardPlayable(Card card, P player)
             =>GetManaCost(card) <= ManaCounters[player].Mana
+               && (card.cardType != CardType.Minion || GetNextFreeMinionSlot(player) != -1)
                && (!card.Targetted || ValidTargetExists(card))
                && (!card.IsExperiment || CanStartExperiment(card, player));
 
