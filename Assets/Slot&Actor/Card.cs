@@ -338,8 +338,8 @@ namespace CardGame
         public void OnDiscard() => OnDiscardEvent?.Invoke(this, new());
 
         /// <summary>
-        /// Plays this card without paying mana, choosing a random slot and target
-        /// where applicable. Discards the card when it cannot be played.
+        /// Plays this card without paying mana. Minions are summoned into a random
+        /// free slot; spells choose a random legal target. Unusable cards are discarded.
         /// </summary>
         public void PlayRandomly() => GameManager.Instance.PlayRandomly(this);
 

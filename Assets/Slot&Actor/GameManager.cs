@@ -1040,16 +1040,15 @@ namespace CardGame
         public void PlayRandomly(Card card)
         {
             P owner = card.Owner;
-            GameActor target = null;
-            int[] choices = card.GetRandomChoices();
-
-            if (!IsCardPlayable(card, owner))
+            if ((card.cardType == Card.CardType.Minion && GetNextFreeMinionSlot(owner) == -1)
+                || (card.IsExperiment && !CanStartExperiment(card, owner)))
             {
                 Discard(card, owner);
                 return;
             }
 
-            if (card.Targetted && card.cardType != Card.CardType.Field)
+            GameActor target = null;
+            if (card.cardType == Card.CardType.Spell && card.Targetted)
             {
                 List<DamageableActor> validTargets = AllCharacters
                     .Where(character => character != null && card.IsTargetValid(character))
@@ -1057,17 +1056,14 @@ namespace CardGame
 
                 if (validTargets.Count == 0)
                 {
-                    if (card.cardType == Card.CardType.Spell)
-                    {
-                        Discard(card, owner);
-                        return;
-                    }
+                    Discard(card, owner);
+                    return;
                 }
-                else
-                {
-                    target = validTargets[UnityEngine.Random.Range(0, validTargets.Count)];
-                }
+
+                target = validTargets[UnityEngine.Random.Range(0, validTargets.Count)];
             }
+
+            int[] choices = card.cardType == Card.CardType.Minion ? Array.Empty<int>() : card.GetRandomChoices();
 
             switch (card.cardType)
             {
@@ -1083,9 +1079,7 @@ namespace CardGame
                     CardSlot minionSlot = minionSlots[owner][slotIndex];
                     minionSlot.PlaceCard(card);
                     card.gameObject.SetActive(false);
-                    Minion randomlyPlayedMinion = card.PlayMinion(minionSlot, target, choices);
-                    InvokeMinionPlayed(randomlyPlayedMinion);
-                    OnPlayed?.Invoke(randomlyPlayedMinion, new(Card.CardType.Minion, target, choices));
+                    card.SummonMinion(minionSlot);
                     break;
 
                 case Card.CardType.Spell:

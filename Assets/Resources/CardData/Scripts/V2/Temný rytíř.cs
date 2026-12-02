@@ -20,9 +20,12 @@ public class Temný_rytíř : CardScriptBase
     //protected override void OnTableActorStartOwnTurn(object sender, GameActor.TurnEventArgs e) { }
     protected override void OnDeath(object sender, EventArgs e)
     {
-        Minion minion = sender as Minion;
-        Card topcard = GameManager.Instance.decks[minion.Owner.Other()].PopFirst();
-        if (topcard != null)topcard.PlayRandomly();
+        GameManager.P opponent = ((Minion)sender).Owner.Other();
+        Card topcard = GameManager.Instance.decks[opponent].PopFirst();
+        if (topcard == null) return;
+
+        topcard.backupOwner = opponent;
+        topcard.PlayRandomly();
     }
 
     //Card events

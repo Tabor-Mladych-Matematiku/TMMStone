@@ -458,6 +458,24 @@ public class AckCardTests
     }
 
     [Test]
+    public void DarkKnightForcesAnOpponentSpellEvenWithNoManaOnKnightsTurn()
+    {
+        CreateDeckAndGraveZones();
+        Mana(GameManager.P.P2, 0, 0);
+        Minion knight = Minion(GameManager.P.P1, 0, 20);
+        Card spell = Card(33);
+        spell.cardType = CardGame.Card.CardType.Spell;
+        spell.audioSource = spell.GetComponent<AudioSource>();
+        manager.decks[GameManager.P.P2].Add(spell);
+
+        Invoke(knight.gameObject.AddComponent<Temný_rytíř>(), "OnDeath", knight, EventArgs.Empty);
+
+        Assert.That(manager.decks[GameManager.P.P2].Count, Is.Zero);
+        Assert.That(manager.graves[GameManager.P.P2].Contains(spell), Is.True);
+        Assert.That(spell.backupOwner, Is.EqualTo(GameManager.P.P2));
+    }
+
+    [Test]
     public void RekurzeRepeatsAfterDirectDeathAndStopsWhenNextWaveHasNoDeath()
     {
         CreateDeckAndGraveZones();
