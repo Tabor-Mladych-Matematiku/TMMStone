@@ -83,9 +83,8 @@ public static class CardChoiceUI
                 RectTransform visualRect = visual.GetComponent<RectTransform>();
                 visualRect.anchorMin = visualRect.anchorMax = new Vector2(0.5f, 0.5f);
                 visualRect.anchoredPosition = Vector2.zero;
-                Rect itemRect = item.GetComponent<RectTransform>().rect;
                 Rect cardRect = visualRect.rect;
-                float scale = Mathf.Min(itemRect.width / cardRect.width, itemRect.height / cardRect.height);
+                float scale = Mathf.Min(layout.cellSize.x / cardRect.width, layout.cellSize.y / cardRect.height);
                 visualRect.localScale = Vector3.one * scale;
                 foreach (Graphic graphic in visual.GetComponentsInChildren<Graphic>())
                     graphic.raycastTarget = false;
