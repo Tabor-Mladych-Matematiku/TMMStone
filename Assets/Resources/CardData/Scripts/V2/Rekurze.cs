@@ -10,8 +10,8 @@ public class Rekurze : CardScriptBase
         GameManager game = GameManager.Instance;
         for (int wave = 0; wave < MaxWaves && !game.IsGameEnding; wave++)
         {
-            // Host-side slots come first on both peers. New summons belong to the next wave.
-            Minion[] targets = game.GetMinionsInNetworkOrder().ToArray();
+            // New summons belong to the next wave.
+            Minion[] targets = game.AllMinions.ToArray();
             bool directDeath = false;
 
             foreach (Minion minion in targets)
