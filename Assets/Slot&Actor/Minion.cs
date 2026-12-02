@@ -406,8 +406,6 @@ namespace CardGame
             //Can this attack someone?
             else if (GameManager.Instance.OnTurn && Owner == GameManager.P.P1 && CanAttack && Attack != 0)
                 HighlightRim.color = highlightColor;
-            else if (Owner == GameManager.P.P2)
-                HighlightRim.color = highlightColor;
         }
 
         private void RefreshAttackOutline()
