@@ -62,7 +62,7 @@ public class AckCardTests
             47, 48, 49, 50, 51, 52, 54, 55, 56, 58, 59, 64, 72, 73, 74, 75,
             76, 78, 17, 174,
             69, 79, 80, 81, 82, 84, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97,
-            101, 103, 107, 108, 110, 113, 115, 123, 128, 129, 133, 134, 135,
+            101, 103, 107, 108, 109, 110, 113, 115, 123, 128, 129, 133, 134, 135,
             137, 145, 146, 147, 148, 150, 153, 157, 163, 164, 167, 169, 172,
             176, 177, 178, 179, 180, 182, 183, 187, 188, 193, 196, 199, 203,
             204, 205, 208, 209, 211, 214, 215, 217, 219, 312,
@@ -84,7 +84,7 @@ public class AckCardTests
             }
             checkedCards++;
         }
-        Assert.That(checkedCards, Is.EqualTo(133));
+        Assert.That(checkedCards, Is.EqualTo(134));
     }
 
     [Test]
@@ -440,7 +440,7 @@ public class AckCardTests
         original.gameObject.SetActive(false);
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Slot&Actor/Minion.prefab");
         Minion dying = UnityEngine.Object.Instantiate(prefab, slot.transform).GetComponent<Minion>();
-        Set(dying, "original", original);
+        Set(dying, "<Original>k__BackingField", original);
         dying.MaxHealth = 1;
         dying.Health = 1;
         bool slotWasFree = false;
@@ -455,6 +455,45 @@ public class AckCardTests
 
         Assert.That(slotWasFree, Is.True);
         Assert.That(cardWasInGrave, Is.True);
+    }
+
+    [Test]
+    public void RekurzeRepeatsAfterDirectDeathAndStopsWhenNextWaveHasNoDeath()
+    {
+        CreateDeckAndGraveZones();
+        Minion dying = Minion(GameManager.P.P1, 0, 48);
+        PrepareMinionForDeath(dying, GameManager.P.P1, 0);
+        dying.Health = 1;
+        Minion survivor = Minion(GameManager.P.P2, 0, 48);
+        survivor.Health = 3;
+
+        Card spell = Card(109);
+        spell.backupOwner = GameManager.P.P1;
+        Invoke(spell.gameObject.AddComponent<Rekurze>(), "OnSelfPlayed", spell,
+            new CardScriptBase.TargetlessEventArgs(CardGame.Card.CardType.Spell));
+
+        Assert.That(manager.graves[GameManager.P.P1].Count, Is.EqualTo(1));
+        Assert.That(survivor.Health, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void RekurzeDoesNotRepeatAfterDeathFromDamageReaction()
+    {
+        CreateDeckAndGraveZones();
+        Minion reacting = Minion(GameManager.P.P1, 0, 48);
+        PrepareMinionForDeath(reacting, GameManager.P.P1, 0);
+        reacting.Health = 2;
+        reacting.OnDamaged += (_, _) => reacting.Death();
+        Minion survivor = Minion(GameManager.P.P2, 0, 48);
+        survivor.Health = 10;
+
+        Card spell = Card(109);
+        spell.backupOwner = GameManager.P.P1;
+        Invoke(spell.gameObject.AddComponent<Rekurze>(), "OnSelfPlayed", spell,
+            new CardScriptBase.TargetlessEventArgs(CardGame.Card.CardType.Spell));
+
+        Assert.That(manager.graves[GameManager.P.P1].Count, Is.EqualTo(1));
+        Assert.That(survivor.Health, Is.EqualTo(9));
     }
 
     [Test]
@@ -584,12 +623,20 @@ public class AckCardTests
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Slot&Actor/Minion.prefab");
         Minion minion = UnityEngine.Object.Instantiate(prefab, minions[owner][slot].transform).GetComponent<Minion>();
-        Set(minion, "original", Card(id));
+        Set(minion, "<Original>k__BackingField", Card(id));
         minion.audioSource = minion.GetComponent<AudioSource>();
         minion.MaxHealth = 100;
         minion.Health = 100;
         minion.Attack = 1;
         return minion;
+    }
+
+    void PrepareMinionForDeath(Minion minion, GameManager.P owner, int slotIndex)
+    {
+        CardSlot slot = minions[owner][slotIndex];
+        Set(slot, "minionDestroyPlayer", slot.gameObject.AddComponent<AudioSource>());
+        minion.Original.transform.SetParent(slot.transform);
+        minion.Original.gameObject.SetActive(false);
     }
 
     static void Set(object instance, string field, object value)

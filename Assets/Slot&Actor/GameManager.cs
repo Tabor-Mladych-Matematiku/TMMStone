@@ -276,6 +276,9 @@ namespace CardGame
         public IEnumerable<Effect> AllEffects { get => from CardSlot s in EffSlots[P.P1].Concat(EffSlots[P.P2]) where s.Occupied let e = s.GetComponentInChildren<Effect>() where e!=null select e; }
         public IEnumerable<Card> AllCards {get=> from CardSlot s in HandSlots[P.P1].Concat(HandSlots[P.P2]) where s.Occupied let c = s.GetCard() where c!=null select c; }
         public IEnumerable<Minion> GetAllMinionsOwnedBy(P owner) => from CardSlot s in minionSlots[owner] where s.Occupied let m = s.GetMinion() where m != null select m;
+        public IEnumerable<Minion> GetMinionsInNetworkOrder() => online && !IsServer
+            ? GetAllMinionsOwnedBy(P.P2).Concat(GetAllMinionsOwnedBy(P.P1))
+            : GetAllMinionsOwnedBy(P.P1).Concat(GetAllMinionsOwnedBy(P.P2));
         public IEnumerable<Effect> GetAllEffectsOwnedBy(P owner) => from CardSlot s in EffSlots[owner] where s.Occupied let e = s.GetComponentInChildren<Effect>() where e != null select e;
         public IEnumerable<DamageableActor> GetAllCharactersOwnedBy(P owner) => from CardSlot s in minionSlots[owner].Concat(new[] { HPCounters[owner] }) where s.Occupied let m = s.GetComponentInChildren<DamageableActor>() where m != null select m;
         public IEnumerable<Card> GetCardsInHandOwnedBy(P owner) => from CardSlot s in HandSlots[owner] where s.Occupied let c = s.GetCard() where c != null select c;
@@ -299,6 +302,7 @@ namespace CardGame
         public const bool DEBUG = true;
         public bool online;
         private bool gameEnding;
+        public bool IsGameEnding => gameEnding;
 
         public int seed { get; private set; }
 
