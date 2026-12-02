@@ -158,6 +158,7 @@ namespace CardGame
                 serializer.SerializeValue(ref choice2);
             }
         }
+        // Player keys are local to each peer: P1 is the local player and P2 is the opponent.
         public enum P
         {
             P1,
@@ -266,22 +267,34 @@ namespace CardGame
         }
         #endregion AI
 
-        IEnumerable<CardSlot> AllSlots { get => new CardSlot[] { FieldSlot }.Concat(minionSlots[P.P1]).Concat(minionSlots[P.P2]).Concat(EffSlots[P.P1]).Concat(EffSlots[P.P2]).Concat(HandSlots[P.P1]).Concat(HandSlots[P.P2]); }
-        IEnumerable<CardSlot> AllTableSlots { get => new CardSlot[] { FieldSlot }.Concat(minionSlots[P.P1]).Concat(minionSlots[P.P2]).Concat(EffSlots[P.P1]).Concat(EffSlots[P.P2]); }
-        IEnumerable<GameActor> AllActors { get => from CardSlot s in AllSlots let c = s.GetComponentInChildren<GameActor>() where c != null select c; }//Will fail on null exception if you forget to assign Field slot.
+        private IEnumerable<CardSlot> TableSlotsOwnedBy(P owner)
+        {
+            if (FieldSlot.Owner == owner) yield return FieldSlot;
+            foreach (CardSlot slot in minionSlots[owner]) yield return slot;
+            foreach (CardSlot slot in EffSlots[owner]) yield return slot;
+        }
+
+        private IEnumerable<CardSlot> SlotsOwnedBy(P owner) => TableSlotsOwnedBy(owner).Concat(HandSlots[owner]);
+
+        private IEnumerable<CardSlot> AllTableSlots => InTurnOrder(TableSlotsOwnedBy);
+        IEnumerable<GameActor> AllActors { get => from CardSlot s in InTurnOrder(SlotsOwnedBy) let c = s.GetComponentInChildren<GameActor>() where c != null select c; }
         IEnumerable<TableActor> AllTableActors { get => from CardSlot s in AllTableSlots let c = s.GetComponentInChildren<TableActor>() where c != null select c; }
-        public IEnumerable<CardSlot> AllCharacterSlots { get => from CardSlot s in minionSlots[P.P1].Concat(minionSlots[P.P2]).Concat(new CardSlot[] { OwnHPCounter, OppHPCounter }) select s; }
+        private IEnumerable<CardSlot> CharacterSlotsOwnedBy(P owner) => minionSlots[owner].Append(HPCounters[owner]);
+        public IEnumerable<CardSlot> AllCharacterSlots => InTurnOrder(CharacterSlotsOwnedBy);
         public IEnumerable<DamageableActor> AllCharacters { get => from CardSlot s in AllCharacterSlots let d = s.GetComponentInChildren<DamageableActor>() where d != null select d; }
-        public IEnumerable<Minion> AllMinions { get => from CardSlot s in minionSlots[P.P1].Concat(minionSlots[P.P2]) where s.Occupied let m = s.GetMinion() where m != null select m; }
-        public IEnumerable<Effect> AllEffects { get => from CardSlot s in EffSlots[P.P1].Concat(EffSlots[P.P2]) where s.Occupied let e = s.GetComponentInChildren<Effect>() where e!=null select e; }
-        public IEnumerable<Card> AllCards {get=> from CardSlot s in HandSlots[P.P1].Concat(HandSlots[P.P2]) where s.Occupied let c = s.GetCard() where c!=null select c; }
+        public IEnumerable<Minion> AllMinions => InTurnOrder(GetAllMinionsOwnedBy);
+        public IEnumerable<Effect> AllEffects => InTurnOrder(GetAllEffectsOwnedBy);
+        public IEnumerable<Card> AllCards => InTurnOrder(GetCardsInHandOwnedBy);
         public IEnumerable<Minion> GetAllMinionsOwnedBy(P owner) => from CardSlot s in minionSlots[owner] where s.Occupied let m = s.GetMinion() where m != null select m;
-        public IEnumerable<Minion> GetMinionsInNetworkOrder() => online && !IsServer
-            ? GetAllMinionsOwnedBy(P.P2).Concat(GetAllMinionsOwnedBy(P.P1))
-            : GetAllMinionsOwnedBy(P.P1).Concat(GetAllMinionsOwnedBy(P.P2));
         public IEnumerable<Effect> GetAllEffectsOwnedBy(P owner) => from CardSlot s in EffSlots[owner] where s.Occupied let e = s.GetComponentInChildren<Effect>() where e != null select e;
-        public IEnumerable<DamageableActor> GetAllCharactersOwnedBy(P owner) => from CardSlot s in minionSlots[owner].Concat(new[] { HPCounters[owner] }) where s.Occupied let m = s.GetComponentInChildren<DamageableActor>() where m != null select m;
+        public IEnumerable<DamageableActor> GetAllCharactersOwnedBy(P owner) => from CardSlot s in CharacterSlotsOwnedBy(owner) where s.Occupied let m = s.GetComponentInChildren<DamageableActor>() where m != null select m;
         public IEnumerable<Card> GetCardsInHandOwnedBy(P owner) => from CardSlot s in HandSlots[owner] where s.Occupied let c = s.GetCard() where c != null select c;
+
+        private IEnumerable<T> InTurnOrder<T>(Func<P, IEnumerable<T>> ownedBy)
+        {
+            P first = PlayerOnTurn;
+            return ownedBy(first).Concat(ownedBy(first.Other()));
+        }
         public Dictionary<int, CardData.CardData> CardDatabase;
         public AssetReferenceGameObject CardAddressable;
         GameObject CardPrefab;
@@ -1264,11 +1277,11 @@ namespace CardGame
         /// <summary>Resolves a player-relative wire target back to the local board slot.</summary>
         private CardSlot ResolveCharacterTarget(P player, CharacterTargetIndex target)
         {
-            int boardIndex = player == P.P1 ? target.Value : InvertIndex(target.Value);
-            if (boardIndex < 0 || boardIndex >= 2 * maxMinionSlots + 2)
+            if (target.Value < 0 || target.Value >= 2 * maxMinionSlots + 2)
                 throw new ArgumentOutOfRangeException(nameof(target), target.Value, "Invalid character target index.");
 
-            return AllCharacterSlots.ElementAt(boardIndex);
+            int boardIndex = player == P.P1 ? target.Value : InvertIndex(target.Value);
+            return AllCharacterSlots.First(slot => slot.index == boardIndex);
         }
 
         public void ToggleTurnOffline()
@@ -1296,10 +1309,17 @@ namespace CardGame
         }
         private void ResolveTurnTransition(bool previousLocalTurn, bool newLocalTurn)
         {
-            resolvingLocalTurn = newLocalTurn;
-            EndTurn(previousLocalTurn);
-            if (!gameEnding) StartTurn(newLocalTurn);
-            resolvingLocalTurn = null;
+            try
+            {
+                resolvingLocalTurn = previousLocalTurn;
+                EndTurn(previousLocalTurn);
+                resolvingLocalTurn = newLocalTurn;
+                if (!gameEnding) StartTurn(newLocalTurn);
+            }
+            finally
+            {
+                resolvingLocalTurn = null;
+            }
         }
         [ClientRpc(RequireOwnership = false)]
         private void TakeActionClientRpc(PlayerAction action, ClientRpcParams _) => TakeAction(P.P2, action);//This runs only on opponent.

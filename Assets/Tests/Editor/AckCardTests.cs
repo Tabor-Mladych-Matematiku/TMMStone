@@ -458,6 +458,66 @@ public class AckCardTests
     }
 
     [Test]
+    public void BoardTraversalStartsWithTheActivePlayerOnEitherPeer()
+    {
+        manager.HPCounters = new()
+        {
+            [GameManager.P.P1] = NewObject("Local hero slot").AddComponent<HPCounter>(),
+            [GameManager.P.P2] = NewObject("Opponent hero slot").AddComponent<HPCounter>()
+        };
+        Minion activeFirst = Minion(GameManager.P.P1, 0, 48);
+        Minion activeSecond = Minion(GameManager.P.P1, 2, 48);
+        Minion opposing = Minion(GameManager.P.P2, 0, 48);
+        Minion[] expected = { activeFirst, activeSecond, opposing };
+
+        Assert.That(manager.AllMinions, Is.EqualTo(expected));
+        Assert.That(manager.AllCharacters, Is.EqualTo(expected));
+
+        // The same physical players have opposite local keys on the other peer.
+        CardSlot[] activeSlots = minions[GameManager.P.P1];
+        minions[GameManager.P.P1] = minions[GameManager.P.P2];
+        minions[GameManager.P.P2] = activeSlots;
+        Set(manager, "resolvingLocalTurn", (bool?)false);
+
+        Assert.That(manager.AllMinions, Is.EqualTo(expected));
+        Assert.That(manager.AllCharacters, Is.EqualTo(expected));
+
+        Set(manager, "resolvingLocalTurn", (bool?)true);
+        Assert.That(manager.AllMinions, Is.EqualTo(new[] { opposing, activeFirst, activeSecond }));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void CharacterTargetLookupUsesSlotIndicesOnEitherTurn(bool localTurn)
+    {
+        Set(manager, "resolvingLocalTurn", (bool?)localTurn);
+        int sideSize = GameManager.maxMinionSlots;
+        CardSlot[] localSlots = minions[GameManager.P.P1];
+        CardSlot[] opponentSlots = minions[GameManager.P.P2];
+        for (int i = 0; i < sideSize; i++)
+            opponentSlots[i].Initialize(GameManager.P.P2, sideSize + i);
+
+        HPCounter localHero = NewObject("Local hero slot").AddComponent<HPCounter>();
+        HPCounter opponentHero = NewObject("Opponent hero slot").AddComponent<HPCounter>();
+        localHero.Initialize(GameManager.P.P1, 2 * sideSize);
+        opponentHero.Initialize(GameManager.P.P2, 2 * sideSize + 1);
+        manager.HPCounters = new() { [GameManager.P.P1] = localHero, [GameManager.P.P2] = opponentHero };
+
+        MethodInfo resolve = typeof(GameManager).GetMethod("ResolveCharacterTarget", PrivateInstance);
+        CardSlot Resolve(GameManager.P player, int index) => (CardSlot)resolve.Invoke(manager,
+            new object[] { player, GameManager.CharacterTargetIndex.FromPlayerPerspective(index) });
+
+        Assert.That(Resolve(GameManager.P.P1, 0), Is.SameAs(localSlots[0]));
+        Assert.That(Resolve(GameManager.P.P2, 0), Is.SameAs(opponentSlots[0]));
+        Assert.That(Resolve(GameManager.P.P1, sideSize), Is.SameAs(opponentSlots[0]));
+        Assert.That(Resolve(GameManager.P.P2, sideSize), Is.SameAs(localSlots[0]));
+        Assert.That(Resolve(GameManager.P.P1, 2 * sideSize), Is.SameAs(localHero));
+        Assert.That(Resolve(GameManager.P.P2, 2 * sideSize), Is.SameAs(opponentHero));
+        Assert.That(Resolve(GameManager.P.P1, 2 * sideSize + 1), Is.SameAs(opponentHero));
+        Assert.That(Resolve(GameManager.P.P2, 2 * sideSize + 1), Is.SameAs(localHero));
+    }
+
+    [Test]
     public void DarkKnightForcesAnOpponentSpellEvenWithNoManaOnKnightsTurn()
     {
         CreateDeckAndGraveZones();
