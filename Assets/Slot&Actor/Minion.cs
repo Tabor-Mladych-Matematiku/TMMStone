@@ -34,6 +34,7 @@ namespace CardGame
         }
         public virtual void OnMouseDown()
         {
+            if (GravePreviewUI.IsOpen) return;
             if (GameManager.Instance.cursor is Card card && card.IsChoosingPlayTarget)
                 card.ChoosePlayTarget(this);
         }
@@ -363,6 +364,7 @@ namespace CardGame
 
         public override void OnMouseDown()
         {
+            if (GravePreviewUI.IsOpen) return;
             if (GameManager.Instance.cursor is Card card && card.IsChoosingPlayTarget)
             {
                 card.ChoosePlayTarget(this);
