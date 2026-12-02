@@ -49,10 +49,7 @@ public class Jiříkův_bezedný_hrnek : CardScriptBase
 
         Minion stolen = enemies[RandomRange(0, enemies.Length)];
         stolenMinionIDs.Add(stolen.CardID);
-        CardSlot slot = stolen.GetComponentInParent<CardSlot>();
-        stolen.transform.SetParent(null);
-        Destroy(stolen.gameObject);
-        Destroy(slot.PopCard().gameObject);
+        stolen.RemoveWithoutDeath(destroyCard: true);
     }
     //protected override void OnMinionPlayed(Minion minion, Card.CardPlayedEventArgs e) { }
     //protected override void OnFieldPlayed(Field field, Card.CardPlayedEventArgs e) { }

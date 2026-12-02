@@ -251,7 +251,7 @@ namespace CardGame
             OnDeath?.Invoke(this, new());
             GameManager.Instance.InvokeMinionDied(this);
         }
-        public void RemoveWithoutDeath()
+        public void RemoveWithoutDeath(bool destroyCard = false)
         {
             if (isDying) return;
             CardSlot slot = GetComponentInParent<CardSlot>();
@@ -260,7 +260,18 @@ namespace CardGame
             isDying = true;
             backupOwner = slot.Owner;
             OnRemovedWithoutDeath?.Invoke(this, EventArgs.Empty);
-            slot.RemoveActor(this);
+            if (!destroyCard)
+            {
+                slot.RemoveActor(this);
+                return;
+            }
+            //This is used when we stole the card and need to get rid of the original copy (like when hrnek steals a minion - it needs to destroy the minion and the card, but it does not put anything in the graveyard)
+            transform.SetParent(null);
+            Card card = slot.PopCard();
+            gameObject.SetActive(false);
+            card.gameObject.SetActive(false);
+            Destroy(gameObject);
+            Destroy(card.gameObject);
         }
 
         internal void TransferControl(CardSlot destination, bool allowImmediateAttack)
