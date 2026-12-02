@@ -203,7 +203,6 @@ namespace CardGame
             CardClass = data.Class;
             ClassSprite = LoadClassSprite(CardClass);
             cardTags = new HashSet<CardTag>(data.tags);
-            EffectText = data.effect;
             string tags = string.Join(", ", cardTags);
             CardTagText = string.IsNullOrEmpty(tags) ? data.displayType : $"{data.displayType} - {tags}";
             stats = null;
@@ -232,6 +231,9 @@ namespace CardGame
                     break;
                 default: throw new Exception("Unknown cardtype: " + data.type);
             }
+            EffectText = cardType == CardType.Minion && data.names is not { Count: > 0 }
+                ? string.Empty
+                : data.effect;
             expansion = CDJsonUtils.expansionMapping.TryGetValue(data.expansion, out string mappedExpansion)
                 ? mappedExpansion
                 : "Tokeny";
