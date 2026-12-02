@@ -450,6 +450,7 @@ namespace CardGame
 
         public void OnMouseDown()
         {
+            if (GravePreviewUI.IsOpen) return;
             if (GameManager.Instance.cursor is Card targetingCard && targetingCard.IsChoosingPlayTarget) return;
             if (!GameManager.Instance.OnTurn || transform.parent.GetComponent<HandSlot>() == null) return;//Without visuals of failure
             if (!GameManager.Instance.IsCardPlayable(this, GameManager.P.P1)) return;//Possibly with visual indication

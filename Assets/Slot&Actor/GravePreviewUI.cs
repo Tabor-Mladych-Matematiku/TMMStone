@@ -1,14 +1,16 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace CardGame
 {
     /// <summary>Read-only, paged view of a grave's current contents.</summary>
-    public sealed class GravePreviewUI : MonoBehaviour
+    public sealed class GravePreviewUI : MonoBehaviour, IPointerClickHandler
     {
         private const int PageSize = 6;
 
+        [SerializeField] private RectTransform content;
         [SerializeField] private GridLayoutGroup cards;
         [SerializeField] private TextMeshProUGUI pageLabel;
         [SerializeField] private Button previous;
@@ -16,6 +18,8 @@ namespace CardGame
 
         private Grave grave;
         private int page;
+
+        internal static bool IsOpen { get; private set; }
 
         public static void Show(Grave source)
         {
@@ -38,9 +42,21 @@ namespace CardGame
             next.onClick.AddListener(() => SetPage(page + 1));
         }
 
+        private void OnEnable() => IsOpen = true;
+
+        private void OnDisable() => IsOpen = false;
+
         private void Update()
         {
             if (Input.GetMouseButtonDown(1)) gameObject.SetActive(false);
+        }
+
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData.button != PointerEventData.InputButton.Left) return;
+            if (RectTransformUtility.RectangleContainsScreenPoint(content, eventData.position, eventData.pressEventCamera)) return;
+
+            gameObject.SetActive(false);
         }
 
         private void SetPage(int newPage)
