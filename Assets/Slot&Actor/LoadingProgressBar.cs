@@ -6,7 +6,7 @@ namespace CardGame
 {
     public sealed class LoadingProgressBar : MonoBehaviour
     {
-        private Image fill;
+        private RectTransform fillRect;
         private TMP_Text statusText;
 
         private void Awake()
@@ -19,7 +19,7 @@ namespace CardGame
         public void SetProgress(float progress, string status)
         {
             progress = Mathf.Clamp01(progress);
-            if (fill != null) fill.fillAmount = progress;
+            if (fillRect != null) fillRect.anchorMax = new Vector2(progress, 1f);
             if (statusText != null)
                 statusText.text = $"{status}  {Mathf.RoundToInt(progress * 100f)}%";
         }
@@ -35,17 +35,22 @@ namespace CardGame
             background.offsetMax = Vector2.zero;
             backgroundObject.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.65f);
 
+            GameObject trackObject = new("Track", typeof(RectTransform));
+            RectTransform track = trackObject.GetComponent<RectTransform>();
+            track.SetParent(background, false);
+            track.anchorMin = Vector2.zero;
+            track.anchorMax = Vector2.one;
+            track.offsetMin = new Vector2(3f, 3f);
+            track.offsetMax = new Vector2(-3f, -3f);
+
             GameObject fillObject = new("Fill", typeof(RectTransform), typeof(Image));
-            RectTransform fillTransform = fillObject.GetComponent<RectTransform>();
-            fillTransform.SetParent(background, false);
-            fillTransform.anchorMin = Vector2.zero;
-            fillTransform.anchorMax = Vector2.one;
-            fillTransform.offsetMin = new Vector2(3f, 3f);
-            fillTransform.offsetMax = new Vector2(-3f, -3f);
-            fill = fillObject.GetComponent<Image>();
-            fill.color = new Color(0.82f, 0.62f, 0.2f, 1f);
-            fill.type = Image.Type.Filled;
-            fill.fillMethod = Image.FillMethod.Horizontal;
+            fillRect = fillObject.GetComponent<RectTransform>();
+            fillRect.SetParent(track, false);
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = new Vector2(0f, 1f);
+            fillRect.offsetMin = Vector2.zero;
+            fillRect.offsetMax = Vector2.zero;
+            fillObject.GetComponent<Image>().color = new Color(0.82f, 0.62f, 0.2f, 1f);
         }
     }
 }
