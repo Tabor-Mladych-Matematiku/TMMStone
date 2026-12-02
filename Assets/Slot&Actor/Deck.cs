@@ -68,6 +68,7 @@ namespace CardGame
         {
             pile.Cards.Insert(index, item);
             item.transform.SetParent(transform, false);
+            item.Hidden = true;
             RefreshCounter();
             pile.NotifyChanged();
         }
