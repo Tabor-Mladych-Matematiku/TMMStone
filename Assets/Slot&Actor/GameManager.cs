@@ -2,7 +2,6 @@ using CardData;
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text;
 using TMPro;
@@ -1435,15 +1434,13 @@ namespace CardGame
             return EncodeCharacterTarget(player, target);
         }
 
-        public CharacterTargetIndex GetRandomTargetForMinion(Minion minion, P player)
+        public CharacterTargetIndex GetFirstMinionAttackTarget(Minion attacker)
         {
-            List<CardSlot> validTargets = (from DamageableActor character in AllCharacters
-                                           where character != null && minion.IsTargetValid(character)
-                                           select character.GetComponentInParent<CardSlot>()).ToList();
-            if (validTargets.Count == 0) return CharacterTargetIndex.None;
+            P owner = attacker.Owner;
+            Minion target = GetAllMinionsOwnedBy(owner.Other())
+                .FirstOrDefault(candidate => candidate.Alive() && attacker.IsTargetValid(candidate));
 
-            CardSlot target = validTargets[UnityEngine.Random.Range(0, validTargets.Count)];
-            return EncodeCharacterTarget(player, target);
+            return target == null ? CharacterTargetIndex.None : EncodeCharacterTarget(owner, target.GetComponentInParent<CardSlot>());
         }
 
         public override void OnDestroy()

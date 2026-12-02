@@ -518,6 +518,21 @@ public class AckCardTests
     }
 
     [Test]
+    public void AiAttackTargetsTheFirstEligibleEnemyMinion()
+    {
+        Minion attacker = Minion(GameManager.P.P2, 0, 48);
+        int opposingSide = GameManager.maxMinionSlots;
+        Assert.That(manager.GetFirstMinionAttackTarget(attacker).HasTarget, Is.False);
+
+        Minion(GameManager.P.P1, 1, 48);
+        Minion later = Minion(GameManager.P.P1, 3, 48);
+        Assert.That(manager.GetFirstMinionAttackTarget(attacker).Value, Is.EqualTo(opposingSide + 1));
+
+        later.gameObject.AddComponent<Temný_rytíř>();
+        Assert.That(manager.GetFirstMinionAttackTarget(attacker).Value, Is.EqualTo(opposingSide + 3));
+    }
+
+    [Test]
     public void DarkKnightForcesAnOpponentSpellEvenWithNoManaOnKnightsTurn()
     {
         CreateDeckAndGraveZones();

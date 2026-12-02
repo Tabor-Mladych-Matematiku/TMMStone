@@ -1,12 +1,12 @@
 using CardGame;
-using System.Collections;
-using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public class AIPlayerEager : AIPlayerBase
 {
-    [SerializeField]
-    private bool enableTargetedSpellsAndAttacks = false;
+    [SerializeField, FormerlySerializedAs("enableTargetedSpellsAndAttacks")]
+    private bool enableTargetedSpells = false;
 
     public override void OnTurnStart()
     {
@@ -53,7 +53,7 @@ public class AIPlayerEager : AIPlayerBase
                             GameManager.Instance.OnAICastSpell(i);
                             i = 0;
                         }
-                        else if (enableTargetedSpellsAndAttacks)
+                        else if (enableTargetedSpells)
                         {
                             GameManager.CharacterTargetIndex target = GameManager.Instance.GetRandomTargetForCard(card, GameManager.Instance.PlayerOnTurn);
                             if (target.HasTarget)
@@ -75,24 +75,29 @@ public class AIPlayerEager : AIPlayerBase
             if (i == 0) ownPlayerData = GameManager.Instance.GetPlayerData(GameManager.Instance.PlayerOnTurn);//Reset if something happened to the hand or mana. It will reset extra time, but at least we stop it from reloading after every card.
         }
 
-        if (enableTargetedSpellsAndAttacks)
+        GameManager game = GameManager.Instance;
+        GameManager.P player = game.PlayerOnTurn;
+        foreach (Minion attacker in game.GetAllMinionsOwnedBy(player).ToArray())
         {
-            Minion[] attackers = new List<Minion>(GameManager.Instance.GetAllMinionsOwnedBy(GameManager.Instance.PlayerOnTurn)).ToArray();
-            foreach (Minion attacker in attackers)
-            {
-                while (attacker != null && attacker.CanAttack && attacker.Attack > 0)
-                {
-                    GameManager.CharacterTargetIndex target = GameManager.Instance.GetRandomTargetForMinion(attacker, GameManager.Instance.PlayerOnTurn);
-                    if (!target.HasTarget) break;
+            if (attacker == null) continue;
 
-                    int sourceSlot = attacker.GetComponentInParent<CardSlot>().index % GameManager.maxMinionSlots;
-                    GameManager.Instance.OnAIMinionAttack(sourceSlot, target.Value);
-                }
+            for (int attempts = attacker.AttackCount; attempts > 0 && !game.IsGameEnding; attempts--)
+            {
+                if (attacker == null || !attacker.Alive() || !attacker.CanAttack || attacker.Attack <= 0) break;
+
+                CardSlot source = attacker.GetComponentInParent<CardSlot>();
+                if (source == null || source.Owner != player) break;
+
+                GameManager.CharacterTargetIndex target = game.GetFirstMinionAttackTarget(attacker);
+                if (!target.HasTarget) break;
+
+                game.OnAIMinionAttack(source.index % GameManager.maxMinionSlots, target.Value);
             }
         }
 
+        if (game.IsGameEnding) return;
         Debug.Log("Ending turn.");
-        GameManager.Instance.ToggleTurnOffline();
+        game.ToggleTurnOffline();
 
     }
 }
