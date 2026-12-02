@@ -261,6 +261,7 @@ public class LobbyUI : MonoBehaviour
         input.textComponent = textComponent;
         input.placeholder = placeholder;
         input.text = string.Empty;
+        MobileWebGLKeyboard.Attach(input);
         inputObject.SetActive(true);
         return input;
     }

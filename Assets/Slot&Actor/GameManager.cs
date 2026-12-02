@@ -288,6 +288,9 @@ namespace CardGame
         internal GameObject CardVisualPrefab => CardPrefab;
         private AsyncOperationHandle<GameObject> cardPrefabHandle;
         private bool prefabsReady;
+        private bool networkGameReady;
+        private bool opponentDeckReceived;
+        private int[] ownNetworkDeck;
         public Button EndTurnBtn;
         private bool? endTurnHasAvailableActions;
         private GameObject targetingArrow;
@@ -299,7 +302,7 @@ namespace CardGame
         public const int maxMinionSlots = 7;
         public const int maxEffSlots = 6;
         public const int maxHandSlots = 10;
-        public const bool DEBUG = true;
+        public static bool DEBUG => Application.isEditor && Application.isPlaying;
         public bool online;
         private bool gameEnding;
         public bool IsGameEnding => gameEnding;
@@ -513,7 +516,7 @@ namespace CardGame
             yield return CardArt.Preload(GetCardArtAddresses(),
                 progress => SetLoadingProgress(0.25f + 0.75f * progress, "Loading card artwork..."));
             prefabsReady = true;
-            SetLoadingProgress(1f, "Ready");
+            SetLoadingProgress(1f, MatchDeckSelection.PlayOffline ? "Ready" : "Waiting for opponent...");
             if (MatchDeckSelection.PlayOffline)
             {
                 MatchDeckSelection.PlayOffline = false;
@@ -549,21 +552,21 @@ namespace CardGame
             EndGame(who == P.P1 ? "You lose!" : "You win!");
         }
 
-        private void EndGame(string result)
+        private void EndGame(string result, bool waitForNetwork = true)
         {
             if (gameEnding) return;
             gameEnding = true;
             MatchResults.result = result;
             EndTurnBtn.interactable = false;
             ClearHighlights();
-            StartCoroutine(FinishGame());
+            StartCoroutine(FinishGame(waitForNetwork));
         }
 
-        private IEnumerator FinishGame()
+        private IEnumerator FinishGame(bool waitForNetwork)
         {
             // Let the action or turn change that caused lethal damage reach the
             // other peer before shutting down the transport.
-            if (online) yield return _waitForSecondsRealtime0_5;
+            if (online && waitForNetwork) yield return _waitForSecondsRealtime0_5;
 
             var networkManager = Unity.Netcode.NetworkManager.Singleton;
             if (networkManager != null)
@@ -822,20 +825,17 @@ namespace CardGame
             HPCounters[P.P2].maxHP = MaxHealths[P.P2];
             HPCounters[P.P1].Health = MaxHealths[P.P1];
             HPCounters[P.P2].Health = MaxHealths[P.P2];
-            if (IsServer)
-                NetworkManager.OnClientConnectedCallback += (clientId) => { if (clientId != NetworkManager.LocalClientId) OnOpponentConnected(OwnDeckList, seed); };
-            else
-            {
-                OnOpponentConnected(OwnDeckList);
-                //System.IO.File.WriteAllText("CurrentDeck.json", JsonUtility.ToJson(new DeckSave(OwnDeckList)));
-                //Debug.Log(JsonUtility.FromJson<DeckSave>(System.IO.File.ReadAllText("CurrentDeck.json")).ToString());
-            }
+            ownNetworkDeck = OwnDeckList;
+            networkGameReady = true;
+            if (!IsServer)
+                AnnounceDeckServerRpc(OwnDeckList);
         }
 
         private void ClientDisconnected(ulong id)
         {
+            if (NetworkManager == null || id == NetworkManager.LocalClientId || gameEnding) return;
             Console.WriteLine("ClientDisconnected: " + id);
-            EndGame("Opponent disconnected.");
+            EndGame("Opponent disconnected.", false);
         }
 
         public override void OnNetworkDespawn()
@@ -846,7 +846,6 @@ namespace CardGame
             base.OnNetworkDespawn();
         }
 
-        private void OnOpponentConnected(int[] OwnDeckList, int seed = 0) => AnnounceDeckServerRpc(OwnDeckList, seed, new());//loads own deck and sends it to the other.
         private int[] GetCardIDs(List<object> DecodedDeckList)
         {
             int[] ids = new int[DecodedDeckList.Count];
@@ -1315,17 +1314,47 @@ namespace CardGame
         }
         );
         [ServerRpc(RequireOwnership = false)]
-        private void AnnounceDeckServerRpc(int[] deck, int seed, ServerRpcParams srp) => AnnounceDeckClientRpc(deck, seed, new()
+        private void AnnounceDeckServerRpc(int[] deck, ServerRpcParams srp = default)
         {
-            Send = new()
+            if (srp.Receive.SenderClientId == NetworkManager.LocalClientId || opponentDeckReceived) return;
+            StartCoroutine(FinishDeckExchangeWhenReady(deck, srp.Receive.SenderClientId));
+        }
+
+        private IEnumerator FinishDeckExchangeWhenReady(int[] opponentDeck, ulong clientId)
+        {
+            yield return new WaitUntil(() => networkGameReady);
+            if (!IsSpawned || opponentDeckReceived) yield break;
+
+            // The client connects in LobbyScene, before this scene object exists. Reply to
+            // its deck announcement instead of waiting for a connection event here.
+            AnnounceDeckClientRpc(ownNetworkDeck, seed, new ClientRpcParams
             {
-                // TODO: Resolve the opponent from ConnectedClientsIds if reconnecting is supported.
-                TargetClientIds = new List<ulong>() { 1 - srp.Receive.SenderClientId }//We wanna talk to the other un.
-            }
-        });
+                Send = new ClientRpcSendParams { TargetClientIds = new List<ulong> { clientId } }
+            });
+            CompleteOnlineGame(opponentDeck, seed);
+        }
+
         [ClientRpc(RequireOwnership = false)]
-        private void AnnounceDeckClientRpc(int[] deck, int seed, ClientRpcParams _)//This runs only on opponent.
+        private void AnnounceDeckClientRpc(int[] deck, int seed, ClientRpcParams _)
         {
+            if (!networkGameReady)
+            {
+                StartCoroutine(CompleteOnlineGameWhenReady(deck, seed));
+                return;
+            }
+            CompleteOnlineGame(deck, seed);
+        }
+
+        private IEnumerator CompleteOnlineGameWhenReady(int[] deck, int seed)
+        {
+            yield return new WaitUntil(() => networkGameReady);
+            CompleteOnlineGame(deck, seed);
+        }
+
+        private void CompleteOnlineGame(int[] deck, int seed)
+        {
+            if (opponentDeckReceived) return;
+            opponentDeckReceived = true;
             LoadDeck(decks[P.P2], deck);
             //StartGame stuff
             if (!IsServer) UnityEngine.Random.InitState(seed);
