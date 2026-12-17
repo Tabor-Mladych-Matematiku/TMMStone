@@ -773,9 +773,8 @@ namespace CardGame
             online = false;
             seed = (int)DateTime.Now.Ticks;
             UnityEngine.Random.InitState(seed);
-            bool start = UnityEngine.Random.Range(0, 2) == 0;
-            if (DEBUG) start = false;
-            ServerOnTurn.Value = start;//UnityEngine.Random.Range(0, 2) == 0;
+            bool localStarts = UnityEngine.Random.Range(0, 2) == 0;
+            OnTurn = DEBUG || localStarts;
 
             int[] OwnDeckList;
             int[] OppDeckList;
@@ -796,13 +795,11 @@ namespace CardGame
             HPCounters[P.P1].Health = MaxHealths[P.P1];
             HPCounters[P.P2].Health = MaxHealths[P.P2];
             LoadingScreen.SetActive(false);
-            for (int i = 0; i < 3; i++) DrawCard(P.P1);
-            for (int i = 0; i < 4; i++) DrawCard(P.P2);
-            const int bodID = 1;
-            AddCardToHandByID(P.P2, bodID);//Bod
+            DealOpeningHands();
 
             EndTurnBtn.onClick.AddListener(ToggleTurnOffline);
             StartTurn();
+            StartOfflineOpponentTurn();
         }
 
 
@@ -1303,6 +1300,11 @@ namespace CardGame
             bool previousLocalTurn = OnTurn;
             ServerOnTurn.Value = !ServerOnTurn.Value;
             ResolveTurnTransition(previousLocalTurn, OnTurn);
+            StartOfflineOpponentTurn();
+        }
+
+        private void StartOfflineOpponentTurn()
+        {
             if (!gameEnding && !OnTurn) AIPlayer.OnTurnStart();
         }
 
@@ -1398,13 +1400,20 @@ namespace CardGame
 
 
             //TODO: Cointoss anim
-            for (int i = 0; i < 3; i++) DrawCard(PlayerOnTurn);
-            for (int i = 0; i < 4; i++) DrawCard(PlayerOnTurn.Other());
-            const int bodID = 1;
-            AddCardToHandByID(PlayerOnTurn.Other(), bodID);//Bod
+            DealOpeningHands();
             //TODO: Mulligan
             StartTurn();
         }
+        private void DealOpeningHands()
+        {
+            P first = PlayerOnTurn;
+            P second = first.Other();
+            for (int i = 0; i < 3; i++) DrawCard(first);
+            for (int i = 0; i < 4; i++) DrawCard(second);
+            const int bodID = 1;
+            AddCardToHandByID(second, bodID);
+        }
+
         public void ShuffleDeckRequest(P who)
         {
             int[] permutation = decks[who].Shuffle();//I shuffle mine and tell the other guy how I shuffled it.

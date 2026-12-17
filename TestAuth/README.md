@@ -10,11 +10,22 @@ build. You can also open `PlaytestEntry` directly and enter Play mode.
 Registration signs the player in immediately. **Play** joins the oldest active
 playtest lobby with a free seat or opens one while the player waits. A waiting
 lobby expires after 30 seconds without a poll. Once two players pair up, the
-API flips one fair coin for both of them.
+API makes one weighted random choice and records both players' assignments.
+Both clients read their assignment from PHP before starting a game.
 
-- **Heads** starts one human-vs-human game through Unity Relay.
-- **Tails** gives each player a separate game against the Eager bot. The two
+The playtest scene shows elapsed wait time and a spinning wheel while searching.
+Edit **Wheel Entries** on the **Playtest Entry** object to change the wedge labels.
+The wheel uses at least two wedges and pads odd lists with a blank wedge. It
+stops on the first entry before the match starts.
+
+- **Human** starts one human-vs-human game through Unity Relay.
+- **Bot** gives each player a separate game against the Eager bot. The two
   lobby seats are closed to new players as soon as the pair is assigned.
+
+The API gives more weight to the mode with fewer completed games. Wins and
+draws count as samples. Pending, abandoned and disputed games are excluded.
+When the sample counts are equal, a pairing has a two-thirds chance of a human
+match because a bot pairing produces two games.
 
 Playtest players use the bundled Combo Matematik deck and the bot uses the
 bundled Zvíře Fyzik deck. The existing Lobby screen continues to serve the
@@ -81,8 +92,10 @@ JOIN tmmstone_playtest_matches AS m ON m.id = g.match_id;
    **Playtest Entry** object to the full HTTPS URL of the deployed `index.php`
    and add the player's exact origin to `allowed_origins` in the PHP config.
    Include the scheme and any non-default port, without a path or trailing
-   slash. For itch.io, use the origin of the iframe serving the game, which
-   you can see in the browser's Network tab under the request's `Origin`
+   slash. The TMMStone itch.io build runs inside an iframe at
+   `https://html-classic.itch.zone`. Add that origin to the
+   `allowed_origins` array in the live `ACCOUNT_HOME/tmmstone-auth-private/config.php`.
+   The browser's Network tab shows this value under the request's `Origin`
    header. [Unity WebGL networking](https://docs.unity3d.com/2022.3/Documentation/Manual/webgl-networking.html)
 
 The API uses Argon2id password hashes and accepts any password length, including
@@ -94,12 +107,19 @@ Authorization header over HTTPS. [OWASP password storage](https://cheatsheetseri
 
 ## Check the connection
 
+If the itch.io build reports that it cannot reach the service, check the login
+`OPTIONS` request in the browser's Network tab. A successful preflight returns
+`204` and `Access-Control-Allow-Origin: https://html-classic.itch.zone`. A
+`403` with `This origin is not allowed.` calls for the allowlist change above.
+Reload the existing build after saving the server config.
+
 | Method and query | Input | Success |
 | --- | --- | --- |
 | `POST ?action=register` | JSON with `email` and `password` | `201` with `email`, `account` and `token` |
 | `POST ?action=login` | JSON with `email` and `password` | `200` with `email`, `account` and `token` |
 | `GET ?action=session` | `Authorization: Bearer <token>` | `200` with `email` |
 | `POST ?action=queue` | Bearer token and JSON with a random 32-character lowercase hex `ticket` per Play press | `200` with `state` (`waiting`, `pvp`, or `bot`) and match details once paired |
+| `POST ?action=assignment` | Bearer token and JSON with the same `ticket` | `200` with the current waiting or assigned state. An expired ticket returns `409` |
 | `POST ?action=cancel` | Bearer token and JSON with the same `ticket` | `200` |
 | `POST ?action=relay` | Host bearer token and JSON with `match` and `relay` | `200` |
 | `POST ?action=result` | Participant bearer token and JSON with `match` and `outcome` (`win`, `loss`, `draw`, or `abandoned`) | `200` |
@@ -109,7 +129,7 @@ Open the alternate scene in two clients and sign in with distinct test accounts.
 Press Play on the first client, then on the second. Complete the match or
 matches, select **Human** or **Bot** on each results screen, and check the new
 rows in the matches and guesses tables. Play again to exercise the other
-coin-flip outcome. A request to matchmaking without a token returns `401`.
+match type. A request to matchmaking without a token returns `401`.
 
 For local development with a local MySQL database, copy the example to
 `TestAuth/tmmstone-auth-private/config.php`, enter local connection settings,

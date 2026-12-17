@@ -201,7 +201,7 @@ try {
 
     $action = $_GET['action'] ?? '';
     $requiredMethod = match ($action) {
-        'register', 'login', 'queue', 'cancel', 'relay', 'result', 'guess' => 'POST',
+        'register', 'login', 'queue', 'assignment', 'cancel', 'relay', 'result', 'guess' => 'POST',
         'session' => 'GET',
         default => reject(404, 'Unknown endpoint.'),
     };

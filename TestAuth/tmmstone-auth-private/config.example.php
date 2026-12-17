@@ -9,6 +9,6 @@ return [
         'user' => 'REPLACE_WITH_DB_USER',
         'password' => 'REPLACE_ON_SERVER',
     ],
-    'allowed_origins' => [],
+    'allowed_origins' => ['https://html-classic.itch.zone'],
     'allow_local_http' => false,
 ];

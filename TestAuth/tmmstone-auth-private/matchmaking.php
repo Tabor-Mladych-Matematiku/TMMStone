@@ -57,26 +57,55 @@ function queueAssignment(PDO $db, string $id, string $userId): array
     ];
 }
 
+function currentMatchAssignment(PDO $db, string $userId, string $ticket): array
+{
+    $entry = matchQuery($db,
+        'SELECT ticket, match_id FROM tmmstone_playtest_queue
+         WHERE user_id = ? AND expires_at > UTC_TIMESTAMP()',
+        [$userId]
+    )->fetch();
+    if ($entry === false) {
+        throw new MatchmakingError('This search expired. Press Play to search again.', 409);
+    }
+    if ($entry['ticket'] !== $ticket) {
+        throw new MatchmakingError('This account already has an active matchmaking request.', 409);
+    }
+    if ($entry['match_id'] !== null) {
+        return queueAssignment($db, $entry['match_id'], $userId);
+    }
+
+    matchQuery($db,
+        'UPDATE tmmstone_playtest_queue SET expires_at = UTC_TIMESTAMP() + INTERVAL 30 SECOND WHERE user_id = ?',
+        [$userId]
+    );
+    return ['state' => 'waiting'];
+}
+
+function chooseHumanMatch(PDO $db): bool
+{
+    $samples = $db->query(
+        "SELECT COUNT(CASE WHEN bot IS NULL THEN 1 END) AS human,
+                COUNT(CASE WHEN bot IS NOT NULL THEN 1 END) AS bot
+         FROM tmmstone_playtest_matches
+         WHERE outcome IN ('player_one', 'player_two', 'draw')"
+    )->fetch();
+
+    // One bot assignment creates two games, so equal counts need two human assignments per bot assignment.
+    // Start with one sample of each type so both outcomes remain possible from an empty database.
+    $humanWeight = 2 * ((int) $samples['bot'] + 1);
+    $botWeight = (int) $samples['human'] + 1;
+    return random_int(1, $humanWeight + $botWeight) <= $humanWeight;
+}
+
 function queuePlayer(PDO $db, string $userId, string $ticket): array
 {
     $db->exec('DELETE FROM tmmstone_playtest_queue WHERE expires_at <= UTC_TIMESTAMP() LIMIT 100');
-    $entry = matchQuery($db,
-        'SELECT ticket, match_id, expires_at > UTC_TIMESTAMP() AS active
-         FROM tmmstone_playtest_queue WHERE user_id = ?',
+    $active = matchQuery($db,
+        'SELECT 1 FROM tmmstone_playtest_queue WHERE user_id = ? AND expires_at > UTC_TIMESTAMP()',
         [$userId]
-    )->fetch();
-    if ($entry !== false && (int) $entry['active'] === 1) {
-        if ($entry['ticket'] !== $ticket) {
-            throw new MatchmakingError('This account already has an active matchmaking request.', 409);
-        }
-        if ($entry['match_id'] !== null) {
-            return queueAssignment($db, $entry['match_id'], $userId);
-        }
-        matchQuery($db,
-            'UPDATE tmmstone_playtest_queue SET expires_at = UTC_TIMESTAMP() + INTERVAL 30 SECOND WHERE user_id = ?',
-            [$userId]
-        );
-        return ['state' => 'waiting'];
+    )->fetchColumn();
+    if ($active !== false) {
+        return currentMatchAssignment($db, $userId, $ticket);
     }
 
     matchQuery($db, 'DELETE FROM tmmstone_playtest_queue WHERE user_id = ?', [$userId]);
@@ -96,9 +125,9 @@ function queuePlayer(PDO $db, string $userId, string $ticket): array
     }
 
     $hostId = (string) $waiting;
-    $heads = random_int(0, 1) === 1;
-    $hostMatch = createMatch($db, $hostId, $heads ? $userId : null);
-    $guestMatch = $heads ? $hostMatch : createMatch($db, $userId, null);
+    $humanMatch = chooseHumanMatch($db);
+    $hostMatch = createMatch($db, $hostId, $humanMatch ? $userId : null);
+    $guestMatch = $humanMatch ? $hostMatch : createMatch($db, $userId, null);
     matchQuery($db,
         'UPDATE tmmstone_playtest_queue
          SET match_id = ?, expires_at = UTC_TIMESTAMP() + INTERVAL 2 MINUTE WHERE user_id = ?',
@@ -210,7 +239,7 @@ function recordOpponentGuess(PDO $db, string $userId, array $body): array
 
 function handleMatchmaking(PDO $db, string $userId, string $action, array $body): never
 {
-    // Serialize the short queue mutations so simultaneous arrivals share one assignment and coin flip.
+    // Serialize pairing and assignment so simultaneous arrivals share one match decision.
     $lockName = "CONCAT('tmmstone_playtest:', LEFT(SHA2(DATABASE(), 256), 45))";
     if ((int) $db->query("SELECT GET_LOCK($lockName, 3)")->fetchColumn() !== 1) {
         reject(503, 'Matchmaking is busy. Try again.');
@@ -219,6 +248,7 @@ function handleMatchmaking(PDO $db, string $userId, string $action, array $body)
         $db->beginTransaction();
         $data = match ($action) {
             'queue' => queuePlayer($db, $userId, matchId($body, 'ticket')),
+            'assignment' => currentMatchAssignment($db, $userId, matchId($body, 'ticket')),
             'cancel' => cancelQueue($db, $userId, matchId($body, 'ticket')),
             'relay' => publishRelay($db, $userId, $body),
             'result' => recordResult($db, $userId, $body),

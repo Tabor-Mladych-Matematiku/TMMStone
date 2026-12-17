@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -9,6 +10,9 @@ public sealed class PlaytestEntry : MonoBehaviour
 {
     [Tooltip("Absolute URL of the auth API index.php. Leave blank for same-origin WebGL hosting.")]
     [SerializeField] private string authEndpoint;
+
+    [Tooltip("One label per wedge. Add labels in pairs. An odd list gets one blank wedge, and the wheel stops on the first entry.")]
+    [SerializeField] private List<string> wheelEntries = new List<string> { "TMMStone", "Playtest" };
 
     private static readonly Color32 Background = new Color32(17, 26, 36, 255);
     private static readonly Color32 Panel = new Color32(32, 46, 60, 255);
@@ -27,11 +31,17 @@ public sealed class PlaytestEntry : MonoBehaviour
     private Button mode;
     private Button play;
     private TextMeshProUGUI playLabel;
+    private RectTransform waitingDisplay;
+    private PlaytestWheel wheel;
+    private TextMeshProUGUI waitTimer;
     private Uri endpoint;
     private bool registering;
     private bool busy;
     private bool searching;
     private bool cancelSearch;
+    private bool waitingForMatch;
+    private double searchStarted;
+    private int displayedWaitSeconds;
 
     [Serializable]
     private sealed class Credentials
@@ -82,6 +92,18 @@ public sealed class PlaytestEntry : MonoBehaviour
         mode = BuildButton("Switch form", form, -134, Background, TextColor, FlipMode, out modeLabel);
         play = BuildButton("Play", backdrop, 0, Primary, Background, OnPlayPressed, out playLabel);
         SetSignedIn(PlaytestApi.SignedIn);
+
+        waitingDisplay = Rect("Waiting display", backdrop, Vector2.zero, Vector2.zero);
+        wheel = Rect("Matchmaking wheel", waitingDisplay, Vector2.zero, new Vector2(300, 300))
+            .gameObject.AddComponent<PlaytestWheel>();
+        wheel.Build(wheelEntries);
+
+        RectTransform pointer = Rect("Wheel pointer", waitingDisplay, new Vector2(0, 153), new Vector2(22, 22));
+        pointer.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        Paint(pointer, Primary).raycastTarget = false;
+        waitTimer = Label(Rect("Elapsed wait", waitingDisplay, new Vector2(0, 188), new Vector2(350, 28)),
+            "", 19, Primary);
+        waitingDisplay.gameObject.SetActive(false);
 
         status = Label(Rect("Status", backdrop, new Vector2(0, -224), new Vector2(410, 48)),
             "", 17, TextColor);
@@ -183,6 +205,8 @@ public sealed class PlaytestEntry : MonoBehaviour
         if (searching)
         {
             cancelSearch = true;
+            waitingForMatch = false;
+            UpdateWaitTimer();
             status.text = "Cancelling search...";
             play.interactable = false;
             return;
@@ -190,25 +214,61 @@ public sealed class PlaytestEntry : MonoBehaviour
 
         searching = true;
         cancelSearch = false;
+        waitingForMatch = true;
+        searchStarted = Time.realtimeSinceStartupAsDouble;
+        displayedWaitSeconds = -1;
+        UpdateWaitTimer();
+        wheel.ResetSpin();
+        waitingDisplay.gameObject.SetActive(true);
+        ((RectTransform)play.transform).anchoredPosition = new Vector2(0, -196);
+        status.rectTransform.anchoredPosition = new Vector2(0, 225);
         playLabel.text = "Cancel";
         status.text = "Looking for another player...";
-        StartCoroutine(PlaytestMatchmaking.Search(() => cancelSearch, StartConnecting, SearchEnded));
+        StartCoroutine(PlaytestMatchmaking.Search(() => cancelSearch, ShowMatchFound, SearchEnded));
     }
 
-    private void StartConnecting(string message)
+    private void Update()
     {
-        play.interactable = false;
-        playLabel.text = "Starting match";
-        status.text = message;
+        if (!waitingForMatch) return;
+
+        UpdateWaitTimer();
+        wheel.Spin(Time.unscaledDeltaTime);
+    }
+
+    private void UpdateWaitTimer()
+    {
+        int seconds = (int)(Time.realtimeSinceStartupAsDouble - searchStarted);
+        if (seconds == displayedWaitSeconds) return;
+
+        displayedWaitSeconds = seconds;
+        waitTimer.text = $"Wait time {seconds / 60:00}:{seconds % 60:00}";
+    }
+
+    private IEnumerator ShowMatchFound()
+    {
+        waitingForMatch = false;
+        UpdateWaitTimer();
+        play.gameObject.SetActive(false);
+        status.text = "Opponent found";
+        yield return wheel.StopOnFirst();
+        status.text = "Starting match...";
     }
 
     private void SearchEnded(string message, bool expired)
     {
         searching = false;
+        waitingForMatch = false;
+        waitingDisplay.gameObject.SetActive(false);
+        ((RectTransform)play.transform).anchoredPosition = Vector2.zero;
+        status.rectTransform.anchoredPosition = new Vector2(0, -224);
         status.text = message;
         playLabel.text = "Play";
         play.interactable = true;
-        if (!expired) return;
+        if (!expired)
+        {
+            play.gameObject.SetActive(true);
+            return;
+        }
 
         PlaytestApi.ClearSession();
         registering = false;

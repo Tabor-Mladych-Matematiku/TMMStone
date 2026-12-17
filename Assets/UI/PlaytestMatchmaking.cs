@@ -15,19 +15,23 @@ internal static class PlaytestMatchmaking
     private const float ConnectionTimeout = 55f;
     private const string GameScene = "GameScene";
 
-    public static IEnumerator Search(Func<bool> cancelled, Action<string> connecting, Action<string, bool> finished)
+    public static IEnumerator Search(Func<bool> cancelled, Func<IEnumerator> matched, Action<string, bool> finished)
     {
         var lobby = new PlaytestApi.MatchRequest { ticket = Guid.NewGuid().ToString("N") };
         PlaytestApi.Response assignment = null;
+        bool joined = false;
         int failures = 0;
         while (!cancelled())
         {
-            yield return PlaytestApi.Post("queue", lobby, response => assignment = response);
+            yield return PlaytestApi.Post(joined ? "assignment" : "queue", lobby, response => assignment = response);
             if (cancelled()) break;
             if (assignment.Success)
             {
                 failures = 0;
-                if (assignment.state != "waiting") break;
+                bool waiting = assignment.state == "waiting";
+                if (joined && !waiting) break;
+                joined = true;
+                if (!waiting) continue;
             }
             else if (!Transient(assignment) || ++failures >= 3)
             {
@@ -53,7 +57,7 @@ internal static class PlaytestMatchmaking
             yield break;
         }
 
-        connecting("Opponent found. Starting match...");
+        yield return matched();
         if (assignment.state == "bot")
         {
             SelectDecks(true);
@@ -170,7 +174,7 @@ internal static class PlaytestMatchmaking
                 {
                     yield return new WaitForSecondsRealtime(PollInterval);
                     PlaytestApi.Response update = null;
-                    yield return PlaytestApi.Post("queue", lobby, response => update = response);
+                    yield return PlaytestApi.Post("assignment", lobby, response => update = response);
                     if (!update.Success && Transient(update)) continue;
                     if (!update.Success || update.match != assignment.match)
                     {

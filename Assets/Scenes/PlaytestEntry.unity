@@ -167,6 +167,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   authEndpoint: https://www.tabormladychmatematiku.cz/tmmstone-auth/index.php
+  wheelEntries:
+  - The perfect match
+  - Tedious tournament
+  - Boring bout
+  - Comedic competition
+  - Dastardly duel
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
