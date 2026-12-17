@@ -10,6 +10,9 @@ To test multiplayer, run one instance with **Build & Run** and another in Play m
 
 The repository includes a known-valid deck based on the physical game and an experimental deck containing cards that may be incomplete. Available local deck JSON files can be selected in the lobby. If loading stalls, restart the affected instance.
 
+For a login-first testing build, see the [playtest setup](TestAuth/README.md)
+for the alternate startup scene, PHP API and MySQL tables.
+
 ## Automatic WebGL deployment to itch.io
 
 Every push to `main` builds the enabled Unity scenes as WebGL and uploads the

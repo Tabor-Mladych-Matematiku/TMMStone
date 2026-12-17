@@ -60,9 +60,23 @@ namespace CardGame
             return GameManager.P.P1;
         }
     }
+    public enum MatchOutcome
+    {
+        Win,
+        Loss,
+        Abandoned
+    }
+
     public static class MatchResults
     {
         public static string result;
+        public static event Action<MatchOutcome> Completed;
+
+        internal static void Complete(string message, MatchOutcome outcome)
+        {
+            result = message;
+            Completed?.Invoke(outcome);
+        }
     }
     public struct PlayerData
     {
@@ -561,14 +575,15 @@ namespace CardGame
 
         private void GameManager_PlayerDeath(P who)
         {
-            EndGame(who == P.P1 ? "You lose!" : "You win!");
+            if (who == P.P1) EndGame("You lose!", MatchOutcome.Loss);
+            else EndGame("You win!", MatchOutcome.Win);
         }
 
-        private void EndGame(string result, bool waitForNetwork = true)
+        private void EndGame(string result, MatchOutcome outcome, bool waitForNetwork = true)
         {
             if (gameEnding) return;
             gameEnding = true;
-            MatchResults.result = result;
+            MatchResults.Complete(result, outcome);
             EndTurnBtn.interactable = false;
             ClearHighlights();
             StartCoroutine(FinishGame(waitForNetwork));
@@ -845,9 +860,9 @@ namespace CardGame
 
         private void ClientDisconnected(ulong id)
         {
-            if (NetworkManager == null || id == NetworkManager.LocalClientId || gameEnding) return;
+            if (NetworkManager == null || (IsServer && id == NetworkManager.LocalClientId) || gameEnding) return;
             Console.WriteLine("ClientDisconnected: " + id);
-            EndGame("Opponent disconnected.", false);
+            EndGame("Opponent disconnected.", MatchOutcome.Abandoned, false);
         }
 
         public override void OnNetworkDespawn()

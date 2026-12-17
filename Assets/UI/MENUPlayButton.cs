@@ -9,6 +9,9 @@ public class MENUPlayButton : MonoBehaviour
 
     private void Start()
     {
+        if (IsPlaytestResults())
+            GetComponentInChildren<TMP_Text>().text = "Back to playtest";
+
         if (ownDeckDropdown == null || opponentDeckDropdown == null) return;
         var deckNames = DeckStorage.GetDeckNames();
         ownDeckDropdown.ClearOptions();
@@ -42,8 +45,21 @@ public class MENUPlayButton : MonoBehaviour
 
     public void SwitchToMenu()
     {
+        if (IsPlaytestResults())
+        {
+            if (!PlaytestResultReporter.Saving)
+            {
+                PlaytestResultReporter.ClearResult();
+                SceneManager.LoadScene("PlaytestEntry");
+            }
+            return;
+        }
         SceneManager.LoadScene("MenuScene");
     }
+
+    private static bool IsPlaytestResults() =>
+        SceneManager.GetActiveScene().name == "ResultsScene" &&
+        PlaytestResultReporter.CompletedMatchId != null;
 
     public void SwitchToAIMenu()
     {

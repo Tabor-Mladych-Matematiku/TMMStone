@@ -93,7 +93,7 @@ public class TMMStoneRelay : MonoBehaviour
         {
             try
             {
-                Debug.Log($"Joining Relay with code {code} (attempt {attempt}/{maxAttempts}).");
+                Debug.Log($"Joining Relay (attempt {attempt}/{maxAttempts}).");
                 JoinAllocation joinAllocation = await RelayService.Instance.JoinAllocationAsync(code);
 
 #if UTP_TRANSPORT_2_0_ABOVE

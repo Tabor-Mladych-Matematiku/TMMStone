@@ -15,7 +15,7 @@ public sealed class MobileWebGLKeyboard : MonoBehaviour
     private static extern bool TMMIsMobileBrowser();
 
     [DllImport("__Internal")]
-    private static extern void TMMOpenMobileKeyboard(string text, int characterLimit);
+    private static extern void TMMOpenMobileKeyboard(string text, int characterLimit, string inputType);
 
     [DllImport("__Internal")]
     private static extern void TMMCloseMobileKeyboard();
@@ -58,7 +58,9 @@ public sealed class MobileWebGLKeyboard : MonoBehaviour
         if (instance == null || field == null || !TMMIsMobileBrowser()) return;
         instance.activeField = field;
         WebGLInput.captureAllKeyboardInput = false;
-        TMMOpenMobileKeyboard(field.text, field.characterLimit);
+        string inputType = field.inputType == TMP_InputField.InputType.Password ? "password" :
+            field.keyboardType == TouchScreenKeyboardType.EmailAddress ? "email" : "text";
+        TMMOpenMobileKeyboard(field.text, field.characterLimit, inputType);
 #endif
     }
 
@@ -73,6 +75,7 @@ public sealed class MobileWebGLKeyboard : MonoBehaviour
         if (activeField != null) activeField.DeactivateInputField();
         activeField = null;
 #if UNITY_WEBGL && !UNITY_EDITOR
+        TMMCloseMobileKeyboard();
         WebGLInput.captureAllKeyboardInput = true;
 #endif
     }
