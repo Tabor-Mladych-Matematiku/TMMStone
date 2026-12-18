@@ -1,0 +1,9 @@
+# Favors damage to the opponent's hero and friendly minion attack.
+own_hero_health: 0.75
+own_hand_size: 0.5
+own_minion_health: 0.5
+own_minion_attack: 1.5
+opponent_hero_health: 2.0
+opponent_hand_size: 0.5
+opponent_minion_health: 0.75
+opponent_minion_attack: 0.75

@@ -25,6 +25,7 @@ internal static class AIMatchBatch
     private sealed class Request
     {
         public string botA, botB, deckA, deckB;
+        public string profileA, profileB;
         public int rounds;
     }
 
@@ -40,7 +41,8 @@ internal static class AIMatchBatch
 
     static AIMatchBatch() => EditorApplication.playModeStateChanged += PlayModeChanged;
 
-    public static void Start(string botA, string deckA, string botB, string deckB, int rounds)
+    public static void Start(string botA, string deckA, string botB, string deckB, int rounds,
+        string profileA = null, string profileB = null)
     {
         if (IsRunning || EditorApplication.isPlayingOrWillChangePlaymode) return;
 
@@ -48,8 +50,8 @@ internal static class AIMatchBatch
         Report report = new()
         {
             requested = rounds,
-            playerA = $"{Type.GetType(botA)?.Name} · {deckA}",
-            playerB = $"{Type.GetType(botB)?.Name} · {deckB}",
+            playerA = DescribePlayer(botA, deckA, profileA),
+            playerB = DescribePlayer(botB, deckB, profileB),
             status = scene != null ? "Starting Play Mode…" : "The AI match scene could not be loaded.",
             failed = scene == null
         };
@@ -58,12 +60,21 @@ internal static class AIMatchBatch
 
         SessionState.SetString(RequestKey, JsonUtility.ToJson(new Request
         {
-            botA = botA, botB = botB, deckA = deckA, deckB = deckB, rounds = rounds
+            botA = botA, botB = botB, deckA = deckA, deckB = deckB,
+            profileA = profileA, profileB = profileB, rounds = rounds
         }));
         SceneAsset previousScene = EditorSceneManager.playModeStartScene;
         SessionState.SetString(PreviousSceneKey, previousScene == null ? "" : AssetDatabase.GetAssetPath(previousScene));
         EditorSceneManager.playModeStartScene = scene;
         EditorApplication.EnterPlaymode();
+    }
+
+    private static string DescribePlayer(string bot, string deck, string profile)
+    {
+        Type type = Type.GetType(bot);
+        if (!typeof(EvaluatingAIPlayerBase).IsAssignableFrom(type)) return $"{type?.Name} · {deck}";
+        string selectedProfile = string.IsNullOrEmpty(profile) ? GameStateEvaluator.DefaultProfile : profile;
+        return $"{type.Name} · {selectedProfile} · {deck}";
     }
 
     public static void Stop()
@@ -125,6 +136,7 @@ internal static class AIMatchBatch
         private readonly Dictionary<int, CardData.CardData> database;
         private readonly int[] deckA, deckB;
         private readonly Type typeA, typeB;
+        private readonly string profileA, profileB;
         private readonly GameObject card, minion, field, effect;
         private readonly System.Random seeds = new();
         private Random.State gameplayRandom;
@@ -142,6 +154,8 @@ internal static class AIMatchBatch
             deckB = ReadDeck(request.deckB);
             typeA = Type.GetType(request.botA, throwOnError: true);
             typeB = Type.GetType(request.botB, throwOnError: true);
+            profileA = request.profileA;
+            profileB = request.profileB;
             card = LoadPiece("Card");
             minion = LoadPiece("Minion");
             field = LoadPiece("Field");
@@ -183,6 +197,15 @@ internal static class AIMatchBatch
             if (type is LogType.Exception or LogType.Assert or LogType.Error) matchError ??= message;
         }
 
+        private AIPlayerBase CreateBot(string name, Type type, string profile)
+        {
+            GameObject seat = new(name);
+            seat.transform.SetParent(game.transform, false);
+            var bot = (AIPlayerBase)seat.AddComponent(type);
+            if (bot is EvaluatingAIPlayerBase evaluator) evaluator.EvaluatorProfile = profile;
+            return bot;
+        }
+
         private void Tick()
         {
             if (lastFrame == Time.frameCount) return;
@@ -196,12 +219,8 @@ internal static class AIMatchBatch
                 if (game == null)
                 {
                     game = GameManager.CreateSimulation(database, card, minion, field, effect);
-                    GameObject seatA = new("Bot A");
-                    seatA.transform.SetParent(game.transform, false);
-                    botA = (AIPlayerBase)seatA.AddComponent(typeA);
-                    GameObject seatB = new("Bot B");
-                    seatB.transform.SetParent(game.transform, false);
-                    botB = (AIPlayerBase)seatB.AddComponent(typeB);
+                    botA = CreateBot("Bot A", typeA, profileA);
+                    botB = CreateBot("Bot B", typeB, profileB);
                     turnsPlayed = 0;
                     GameManager.P starter = report.Attempted % 2 == 0 ? GameManager.P.P1 : GameManager.P.P2;
                     game.StartSimulation(deckA, deckB, starter, seeds.Next());

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using CardGame;
 using UnityEditor;
 using UnityEngine;
 
@@ -8,11 +9,14 @@ public sealed class AIMatchWindow : EditorWindow
     private Type[] botTypes;
     private string[] botLabels;
     private string[] decks;
+    private string[] evaluatorProfiles;
     private string deckError;
     [SerializeField] private string botA;
     [SerializeField] private string botB;
     [SerializeField] private string deckA;
     [SerializeField] private string deckB;
+    [SerializeField] private string profileA;
+    [SerializeField] private string profileB;
     [SerializeField] private int rounds = 20;
 
     [MenuItem("Tools/TMMStone/AI Match Runner")]
@@ -20,12 +24,12 @@ public sealed class AIMatchWindow : EditorWindow
 
     private void OnEnable()
     {
-        minSize = new Vector2(320, 410);
+        minSize = new Vector2(350, 460);
         botTypes = TypeCache.GetTypesDerivedFrom<AIPlayerBase>()
             .Where(type => !type.IsAbstract && !type.ContainsGenericParameters)
             .OrderBy(type => type.Name, StringComparer.Ordinal).ToArray();
         botLabels = botTypes.Select(type => type.Name).ToArray();
-        RefreshDecks();
+        RefreshOptions();
         AIMatchBatch.Changed += Repaint;
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
     }
@@ -36,15 +40,16 @@ public sealed class AIMatchWindow : EditorWindow
         EditorApplication.playModeStateChanged -= OnPlayModeChanged;
     }
 
-    private void OnFocus() => RefreshDecks();
+    private void OnFocus() => RefreshOptions();
     private void OnPlayModeChanged(PlayModeStateChange change)
     {
         if (change == PlayModeStateChange.EnteredPlayMode && AIMatchBatch.IsRunning) Focus();
         Repaint();
     }
 
-    private void RefreshDecks()
+    private void RefreshOptions()
     {
+        evaluatorProfiles = GameStateEvaluator.GetProfileNames();
         try
         {
             decks = DeckStorage.GetDeckNames().ToArray();
@@ -62,11 +67,12 @@ public sealed class AIMatchWindow : EditorWindow
     private void OnGUI()
     {
         bool running = AIMatchBatch.IsRunning;
+        bool readyA, readyB;
         using (new EditorGUI.DisabledScope(running))
         {
-            DrawPlayer("Player A", ref botA, ref deckA);
+            readyA = DrawPlayer("Player A", ref botA, ref deckA, ref profileA);
             EditorGUILayout.Space();
-            DrawPlayer("Player B", ref botB, ref deckB);
+            readyB = DrawPlayer("Player B", ref botB, ref deckB, ref profileB);
             EditorGUILayout.Space();
             rounds = Mathf.Max(1, EditorGUILayout.IntField("Rounds", rounds));
         }
@@ -83,10 +89,10 @@ public sealed class AIMatchWindow : EditorWindow
         else
         {
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode
-                || botTypes.Length == 0 || decks.Length == 0))
+                || !readyA || !readyB || decks.Length == 0))
             {
                 if (GUILayout.Button("Run batch"))
-                    AIMatchBatch.Start(botA, deckA, botB, deckB, rounds);
+                    AIMatchBatch.Start(botA, deckA, botB, deckB, rounds, profileA, profileB);
             }
         }
 
@@ -107,22 +113,33 @@ public sealed class AIMatchWindow : EditorWindow
             EditorGUILayout.HelpBox(report.status, report.failed ? MessageType.Error : MessageType.Info);
     }
 
-    private void DrawPlayer(string label, ref string bot, ref string deck)
+    private bool DrawPlayer(string label, ref string bot, ref string deck, ref string profile)
     {
         EditorGUILayout.LabelField(label, EditorStyles.boldLabel);
-        if (botTypes.Length > 0)
-        {
-            string botName = bot;
-            int current = Array.FindIndex(botTypes, type => type.AssemblyQualifiedName == botName);
-            int selected = EditorGUILayout.Popup("AI type", Mathf.Max(0, current), botLabels);
-            bot = botTypes[selected].AssemblyQualifiedName;
-        }
+        if (botTypes.Length == 0) return false;
+
+        string botName = bot;
+        int botIndex = Array.FindIndex(botTypes, type => type.AssemblyQualifiedName == botName);
+        Type selected = botTypes[EditorGUILayout.Popup("AI type", Mathf.Max(0, botIndex), botLabels)];
+        bot = selected.AssemblyQualifiedName;
 
         if (decks.Length > 0)
         {
             int current = Array.IndexOf(decks, deck);
             deck = decks[EditorGUILayout.Popup("Deck", Mathf.Max(0, current), decks)];
         }
+
+        if (!typeof(EvaluatingAIPlayerBase).IsAssignableFrom(selected)) return true;
+        if (evaluatorProfiles.Length == 0)
+        {
+            EditorGUILayout.HelpBox("No evaluator profiles were found.", MessageType.Warning);
+            return false;
+        }
+
+        int profileIndex = Array.IndexOf(evaluatorProfiles, profile);
+        if (profileIndex < 0) profileIndex = Array.IndexOf(evaluatorProfiles, GameStateEvaluator.DefaultProfile);
+        profile = evaluatorProfiles[EditorGUILayout.Popup("Evaluator profile", Mathf.Max(0, profileIndex), evaluatorProfiles)];
+        return true;
     }
 
     private static void DrawWins(string seat, string player, int wins, int completed)

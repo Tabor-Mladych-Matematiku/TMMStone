@@ -1,0 +1,9 @@
+# Favors preserving health and cards and removing opposing minions.
+own_hero_health: 1.5
+own_hand_size: 1.5
+own_minion_health: 1.5
+own_minion_attack: 1.0
+opponent_hero_health: 0.75
+opponent_hand_size: 1.25
+opponent_minion_health: 1.5
+opponent_minion_attack: 1.75

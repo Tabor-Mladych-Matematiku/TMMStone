@@ -1,10 +1,11 @@
 using CardGame;
 using System.Linq;
 
-public sealed class AIPlayerGreedy : AIPlayerBase
+public sealed class AIPlayerGreedy : EvaluatingAIPlayerBase
 {
     public override void OnTurnStart()
     {
+        GameStateEvaluator evaluator = StateEvaluator;
         GameManager game = GameManager.Instance;
         for (int played = 0; played < GameManager.MaxActionsPerAiTurn && !game.IsGameEnding; played++)
         {
@@ -15,7 +16,7 @@ public sealed class AIPlayerGreedy : AIPlayerBase
             double bestScore = double.NegativeInfinity;
             foreach (GameMove move in moves)
             {
-                double score = GameStateEvaluator.Evaluate(game.SimulateMove(move));
+                double score = evaluator.Evaluate(game.SimulateMove(move));
                 if (score <= bestScore) continue;
 
                 best = move;

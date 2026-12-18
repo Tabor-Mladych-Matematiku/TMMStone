@@ -77,24 +77,6 @@ namespace CardGame
         }
     }
 
-    public static class GameStateEvaluator
-    {
-        /// <summary>A higher score is better for the player whose perspective the state uses.</summary>
-        public static double Evaluate(GameState state)
-        {
-            if (state.OwnHealth <= 0) return state.OpponentHealth <= 0 ? 0 : double.NegativeInfinity;
-            if (state.OpponentHealth <= 0) return double.PositiveInfinity;
-
-            double score = (double)state.OwnHealth - state.OpponentHealth;
-            foreach (GameState.MinionState minion in state.Minions)
-            {
-                double value = (double)minion.Health + minion.Attack;
-                score += minion.Owner == state.Player ? value : -value;
-            }
-            return score;
-        }
-    }
-
     public readonly struct GameMove
     {
         public GameManager.PlayerAction? Action { get; }

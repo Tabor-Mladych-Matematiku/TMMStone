@@ -790,6 +790,14 @@ namespace CardGame
 
         private void StartOfflineGame()
         {
+            if (MatchDeckSelection.OfflineOpponent is { } opponent)
+            {
+                MatchDeckSelection.OfflineOpponent = null;
+                AIPlayer = (AIPlayerBase)gameObject.AddComponent(opponent.BotType);
+                if (AIPlayer is EvaluatingAIPlayerBase evaluator)
+                    evaluator.EvaluatorProfile = opponent.EvaluatorProfile;
+            }
+
             Stats = new();
             online = false;
             seed = (int)DateTime.Now.Ticks;

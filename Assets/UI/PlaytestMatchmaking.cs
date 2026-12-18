@@ -246,6 +246,7 @@ internal static class PlaytestMatchmaking
     private static void SelectDecks(bool offline)
     {
         MatchDeckSelection.PlayOffline = offline;
+        MatchDeckSelection.OfflineOpponent = null;
         MatchDeckSelection.OwnDeckData = Resources.Load<TextAsset>("CardData/DefaultDecks/combo-matematik").text;
         MatchDeckSelection.OpponentDeckData = offline
             ? Resources.Load<TextAsset>("CardData/DefaultDecks/zvire-fyzik").text
