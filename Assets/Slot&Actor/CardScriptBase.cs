@@ -66,6 +66,7 @@ public abstract class CardScriptBase : MonoBehaviour
         return overridePresent;
     }
     protected virtual int SetSpellDamage() => 0;
+    private GameManager boundGame;
     protected int RandomRange(int startInc, int endExc) => UnityEngine.Random.Range(startInc, endExc);
     protected virtual void StartTurnBinder(Card card)
     {
@@ -73,14 +74,15 @@ public abstract class CardScriptBase : MonoBehaviour
     }
     public void Awake()
     {
-        GameManager.Instance.OnPlayed += OnPlayed;
-        GameManager.Instance.OnSummoned += _OnMinionSummoned;
-        GameManager.Instance.BeforeSpellPlayed += _OnBeforeSpellPlayed;
-        GameManager.Instance.BeforeAttackDeclared += _OnBeforeAttackDeclared;
-        GameManager.Instance.AfterAttackResolved += _OnAfterAttackResolved;
-        GameManager.Instance.MinionDied += _OnAnyMinionDied;
-        GameManager.Instance.MinionPlayedForReactions += _OnAnyMinionPlayed;
-        GameManager.Instance.BoardChanged += OnBoardChanged;
+        boundGame = GameManager.Instance;
+        boundGame.OnPlayed += OnPlayed;
+        boundGame.OnSummoned += _OnMinionSummoned;
+        boundGame.BeforeSpellPlayed += _OnBeforeSpellPlayed;
+        boundGame.BeforeAttackDeclared += _OnBeforeAttackDeclared;
+        boundGame.AfterAttackResolved += _OnAfterAttackResolved;
+        boundGame.MinionDied += _OnAnyMinionDied;
+        boundGame.MinionPlayedForReactions += _OnAnyMinionPlayed;
+        boundGame.BoardChanged += OnBoardChanged;
         
         if (TryGetComponent(out Card card))
         {
@@ -182,16 +184,17 @@ public abstract class CardScriptBase : MonoBehaviour
 
     private void UnsubscribeFromGameManager()
     {
-        if (GameManager.Instance == null) return;
+        if (boundGame == null) return;
 
-        GameManager.Instance.OnPlayed -= OnPlayed;//Cleanup
-        GameManager.Instance.OnSummoned -= _OnMinionSummoned;
-        GameManager.Instance.BeforeSpellPlayed -= _OnBeforeSpellPlayed;
-        GameManager.Instance.BeforeAttackDeclared -= _OnBeforeAttackDeclared;
-        GameManager.Instance.AfterAttackResolved -= _OnAfterAttackResolved;
-        GameManager.Instance.MinionDied -= _OnAnyMinionDied;
-        GameManager.Instance.MinionPlayedForReactions -= _OnAnyMinionPlayed;
-        GameManager.Instance.BoardChanged -= OnBoardChanged;
+        boundGame.OnPlayed -= OnPlayed;
+        boundGame.OnSummoned -= _OnMinionSummoned;
+        boundGame.BeforeSpellPlayed -= _OnBeforeSpellPlayed;
+        boundGame.BeforeAttackDeclared -= _OnBeforeAttackDeclared;
+        boundGame.AfterAttackResolved -= _OnAfterAttackResolved;
+        boundGame.MinionDied -= _OnAnyMinionDied;
+        boundGame.MinionPlayedForReactions -= _OnAnyMinionPlayed;
+        boundGame.BoardChanged -= OnBoardChanged;
+        boundGame = null;
     }
     //Card events
     protected virtual void OnDiscard(object sender, EventArgs e) { }
@@ -410,22 +413,26 @@ public sealed class CardPlayContext
     private int targetCursor;
     private int choiceCursor;
     private readonly bool automaticallySelectChoices;
+    private readonly bool enumerateChoices;
 
-    internal CardPlayContext(Card card, int cardIndex, int minionSlotIndex, bool automaticallySelectChoices = false)
+    internal CardPlayContext(Card card, int cardIndex, int minionSlotIndex,
+        bool automaticallySelectChoices = false, bool enumerateChoices = false)
     {
         this.card = card;
         CardIndex = cardIndex;
         MinionSlotIndex = minionSlotIndex;
         this.automaticallySelectChoices = automaticallySelectChoices;
+        this.enumerateChoices = enumerateChoices;
     }
 
     public Card Card => card;
     public int CardIndex { get; }
     public int MinionSlotIndex { get; }
-    public bool AutomaticallySelectingChoices => automaticallySelectChoices;
+    public bool AutomaticallySelectingChoices => automaticallySelectChoices || enumerateChoices;
     public bool WaitingForInput { get; internal set; }
     public IReadOnlyList<int> TargetIndices => resolvedTargets.Select(target => target.index).ToArray();
     public IReadOnlyList<int[]> ChoiceGroups => choiceGroups;
+    internal CardChoiceRequest PendingChoice { get; private set; }
 
     internal void ResetReadPosition()
     {
@@ -433,6 +440,7 @@ public sealed class CardPlayContext
         choiceCursor = 0;
         resolvedTargets.Clear();
         WaitingForInput = false;
+        PendingChoice = null;
     }
 
     internal void AddInitialTarget(TableActor actor, int index)
@@ -482,7 +490,8 @@ public sealed class CardPlayContext
 
         choices = Array.Empty<int>();
         WaitingForInput = true;
-        card.RequestChoices(this, request);
+        if (enumerateChoices) PendingChoice = request;
+        else card.RequestChoices(this, request);
         return false;
     }
 

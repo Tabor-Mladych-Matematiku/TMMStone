@@ -79,7 +79,7 @@ namespace CardGame
             actor = actor != null ? actor : transform.GetComponentInChildren<TableActor>();
             if (actor!=null){
                 actor.transform.SetParent(null);
-                Destroy(actor.gameObject);
+                GameManager.DestroyGamePiece(actor.gameObject);
                 Card card = PopCard();
                 card.gameObject.SetActive(true);
                 GameManager.Instance.AddToGrave(card, card.Owner);

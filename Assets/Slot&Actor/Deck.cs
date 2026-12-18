@@ -80,7 +80,7 @@ namespace CardGame
         {
             Card card = pile.Cards[index];
             pile.Cards.RemoveAt(index);
-            Destroy(card.gameObject);
+            GameManager.DestroyGamePiece(card.gameObject);
             RefreshCounter();
             pile.NotifyChanged();
         }
@@ -91,7 +91,7 @@ namespace CardGame
         {
             foreach (var item in pile.Cards)
             {
-                Destroy(item.gameObject);
+                GameManager.DestroyGamePiece(item.gameObject);
             }
             pile.Cards.Clear();
             RefreshCounter();

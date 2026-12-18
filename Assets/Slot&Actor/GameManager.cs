@@ -111,6 +111,8 @@ namespace CardGame
 
         public struct PlayerAction : INetworkSerializable
         {
+            public const int MaxChoices = 3;
+
             public enum ActionType
             {
                 Play,
@@ -144,7 +146,7 @@ namespace CardGame
                     Actiontype = ActionType.Play,
                     Slot = slot,
                     Target = target,
-                    choiceCount = Math.Min(choices?.Length ?? 0, 3)
+                    choiceCount = Math.Min(choices?.Length ?? 0, MaxChoices)
                 };
                 if (action.choiceCount > 0) action.choice0 = choices[0];
                 if (action.choiceCount > 1) action.choice1 = choices[1];
@@ -184,7 +186,11 @@ namespace CardGame
 
             public override string ToString() => new StringBuilder().AppendJoin(" ", data).ToString();
         }
-        public static GameManager Instance { get; private set; }
+        public static GameManager Instance
+        {
+            get => forecastInstance != null ? forecastInstance : liveInstance;
+            private set => liveInstance = value;
+        }
         [SerializeField] Deck OwnDeck;
         [SerializeField] Deck OppDeck;
         [SerializeField] Grave OwnGrave;
@@ -458,9 +464,12 @@ namespace CardGame
         public CardHighlighter CardHighlighter;
         private void Awake()
         {
-            Instance = this;
-            if (MatchDeckSelection.OwnDeckData != null) OwnDeckData = MatchDeckSelection.OwnDeckData;
-            if (MatchDeckSelection.OpponentDeckData != null) AIDeckData = MatchDeckSelection.OpponentDeckData;
+            if (!IsForecast)
+            {
+                Instance = this;
+                if (MatchDeckSelection.OwnDeckData != null) OwnDeckData = MatchDeckSelection.OwnDeckData;
+                if (MatchDeckSelection.OpponentDeckData != null) AIDeckData = MatchDeckSelection.OpponentDeckData;
+            }
             EffSlots = new()
             {
                 {P.P1,new EffectSlot[maxEffSlots] },
@@ -800,14 +809,9 @@ namespace CardGame
                 OwnDeckList = DeckStorage.ParseCardIds(OwnDeckData);
                 OppDeckList = DeckStorage.ParseCardIds(AIDeckData);
             }
-            LoadDeck(decks[P.P1], OwnDeckList);
-            LoadDeck(decks[P.P2], OppDeckList);
-            InitializeHeroHealth();
-            LoadingScreen.SetActive(false);
-            DealOpeningHands();
-
             EndTurnBtn.onClick.AddListener(ToggleTurnOffline);
-            StartTurn();
+            LoadingScreen.SetActive(false);
+            StartReplayableGame(OwnDeckList, OppDeckList);
             StartOfflineOpponentTurn();
         }
 
@@ -957,7 +961,7 @@ namespace CardGame
                 if (i == 10)
                 {
                     if (discardExcesive) Discard(c, who);
-                    else Destroy(c.gameObject);
+                    else DestroyGamePiece(c.gameObject);
                     break;
                 }
                 if (!HandSlots[who][i].Occupied)
@@ -984,8 +988,12 @@ namespace CardGame
             decks[who].AddRandom(card);
         }
 
-        private Card CreateCard(int id) => Instantiate(CardPrefab, IsSimulation ? transform : null)
-            .GetComponent<Card>().Initialize(CardDatabase[id], id);
+        private Card CreateCard(int id)
+        {
+            Card card = IsForecast ? CreateForecastPiece<Card>(transform)
+                : Instantiate(CardPrefab, IsSimulation ? transform : null).GetComponent<Card>();
+            return card.Initialize(CardDatabase[id], id);
+        }
 
         public Minion SummonMinion(P who, int id)
         {
@@ -1167,6 +1175,7 @@ namespace CardGame
         /// <param name="action"></param>
         void TakeAction(P who, PlayerAction action)
         {
+            replay?.Commands.Add(new ReplayCommand(who, action));
             switch (action.Actiontype)
             {
                 case PlayerAction.ActionType.Play:
@@ -1305,10 +1314,15 @@ namespace CardGame
                 return;
             }
 
-            bool previousLocalTurn = OnTurn;
-            ServerOnTurn.Value = !ServerOnTurn.Value;
-            ResolveTurnTransition(previousLocalTurn, OnTurn);
+            AdvanceOfflineTurn();
             StartOfflineOpponentTurn();
+        }
+
+        private void AdvanceOfflineTurn()
+        {
+            bool previousLocalTurn = OnTurn;
+            OnTurn = !previousLocalTurn;
+            ResolveTurnTransition(previousLocalTurn, OnTurn);
         }
 
         private void StartOfflineOpponentTurn()
@@ -1333,6 +1347,7 @@ namespace CardGame
         }
         private void ResolveTurnTransition(bool previousLocalTurn, bool newLocalTurn)
         {
+            replay?.Commands.Add(new ReplayCommand(previousLocalTurn ? P.P1 : P.P2, null));
             try
             {
                 resolvingLocalTurn = previousLocalTurn;
@@ -1482,7 +1497,7 @@ namespace CardGame
             if (cardPrefabHandle.IsValid()) Addressables.Release(cardPrefabHandle);
             if (!IsSimulation) ReleaseSharedAssets();
 
-            if (Instance == this)
+            if (liveInstance == this)
             {
                 if (!IsSimulation) CardArt.ReleaseAll();
                 Instance = null;

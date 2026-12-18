@@ -27,7 +27,7 @@ namespace CardGame
             CardSlot slot = GetComponentInParent<CardSlot>();
             if (slot != null) backupOwner = slot.Owner;
             transform.SetParent(null);
-            Destroy(gameObject);
+            GameManager.DestroyGamePiece(gameObject);
         }
         public override void Initialize(Card c)
         {
@@ -35,7 +35,7 @@ namespace CardGame
             CardID = c.ID;
             CardName = c.cardname;
             isExperiment = c.IsExperiment;
-            if (isExperiment && Owner==GameManager.P.P2) {
+            if (graphic != null && isExperiment && Owner==GameManager.P.P2) {
                 graphic.sprite = c.cardBack;
             }
         }

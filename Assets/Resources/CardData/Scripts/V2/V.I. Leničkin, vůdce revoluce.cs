@@ -1,14 +1,10 @@
 using CardGame;
 
-public class V_I__Leničkin__vůdce_revoluce : CardScriptBase
+public class V_I__Leničkin__vůdce_revoluce : TargetableCardScriptBase
 {
-    TableActor target;
-    public override bool OnBeforePlayed(CardPlayContext context) =>
-        context.TrySelectTarget(TargetValidate, out target);
-
-    protected override void OnSelfPlayed(object sender, TargetlessEventArgs e)
+    protected override void OnSelfPlayed(object sender, Card.CardPlayedEventArgs e)
     {
-        if (target is not DamageableActor damageableTarget) return;
+        if (e.Target is not DamageableActor damageableTarget) return;
         int difference = System.Math.Abs(
             GameManager.Instance.decks[GameManager.P.P1].Count
             - GameManager.Instance.decks[GameManager.P.P2].Count);

@@ -139,7 +139,7 @@ namespace CardGame
             set
             {
                 h = value;
-                HealthLabel.text = h.ToString();
+                if (HealthLabel != null) HealthLabel.text = h.ToString();
                 if (value <= 0) Death();
             }
         }
@@ -176,13 +176,14 @@ namespace CardGame
             }
 
             h = checked(h - ammount);
-            HealthLabel.text = h.ToString();//This is not using Health property because OnDamaged can occur before death.
+            if (HealthLabel != null) HealthLabel.text = h.ToString();
             OnDamaged?.Invoke(this, EventArgs.Empty);
             if (h <= 0) Death();
         }
         internal override void Awake()
         {
             base.Awake();
+            if (graphic == null) return;
             defaultColor = HighlightRim.color;
             highlightColor = new(defaultColor.r, defaultColor.g, defaultColor.b, 0.8f);
             attkColor = new(defaultColor.g, defaultColor.r, defaultColor.b, 0.8f);//Interesting choice but ok
@@ -271,8 +272,8 @@ namespace CardGame
             Card card = slot.PopCard();
             gameObject.SetActive(false);
             card.gameObject.SetActive(false);
-            Destroy(gameObject);
-            Destroy(card.gameObject);
+            GameManager.DestroyGamePiece(gameObject);
+            GameManager.DestroyGamePiece(card.gameObject);
         }
 
         internal void TransferControl(CardSlot destination, bool allowImmediateAttack)
@@ -311,7 +312,7 @@ namespace CardGame
         }
         public void RefreshAttack()
         {
-            AttackLabel.text = Attack.ToString();
+            if (AttackLabel != null) AttackLabel.text = Attack.ToString();
             RefreshAttackOutline();
         }
         public void ResetAttack()

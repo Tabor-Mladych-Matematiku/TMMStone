@@ -202,7 +202,8 @@ namespace CardGame
             cardname = data.name;
             Rarity = data.rarity;
             CardClass = data.Class;
-            ClassSprite = LoadClassSprite(CardClass);
+            bool forecast = GameManager.Instance?.IsForecast == true;
+            if (!forecast) ClassSprite = LoadClassSprite(CardClass);
             cardTags = new HashSet<CardTag>(data.tags);
             string tags = string.Join(", ", cardTags);
             CardTagText = string.IsNullOrEmpty(tags) ? data.displayType : $"{data.displayType} - {tags}";
@@ -265,14 +266,17 @@ namespace CardGame
             });
 
             if (!loadGameplay) return this;
-            if (cardType == CardType.Minion)
-                TableActorPrefab = GameManager.Instance?.SimulationMinionPrefab
-                    ?? GetLoadedSharedAsset(minionPrefabHandle, MinionAddressable);
-            else if (cardType == CardType.Field)
-                TableActorPrefab = GameManager.Instance?.SimulationFieldPrefab
-                    ?? GetLoadedSharedAsset(fieldPrefabHandle, FieldAddressable);
-            EffectPrefab = GameManager.Instance?.SimulationEffectPrefab
-                ?? GetLoadedSharedAsset(effectPrefabHandle, EffectAddressable);
+            if (!forecast)
+            {
+                if (cardType == CardType.Minion)
+                    TableActorPrefab = GameManager.Instance?.SimulationMinionPrefab
+                        ?? GetLoadedSharedAsset(minionPrefabHandle, MinionAddressable);
+                else if (cardType == CardType.Field)
+                    TableActorPrefab = GameManager.Instance?.SimulationFieldPrefab
+                        ?? GetLoadedSharedAsset(fieldPrefabHandle, FieldAddressable);
+                EffectPrefab = GameManager.Instance?.SimulationEffectPrefab
+                    ?? GetLoadedSharedAsset(effectPrefabHandle, EffectAddressable);
+            }
 
             if (data.scripts != null)
             {
@@ -625,9 +629,7 @@ namespace CardGame
 
         private Minion CreateMinionVisual(CardSlot slot, bool playSound)
         {
-            GameObject g = Instantiate(TableActorPrefab, slot.transform);
-            g.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.AngleAxis(-90, new(0, 0, 1)));
-            Minion m = g.GetComponent<Minion>();
+            Minion m = CreateTableActor<Minion>(TableActorPrefab, slot, -90);
             m.Initialize(this);
             if (playSound && !GameManager.Instance.IsSimulation) m.audioSource.PlayOneShot(cardPlaced);
             return m;
@@ -652,9 +654,7 @@ namespace CardGame
         }
         public Effect PlaceEffect(CardSlot slot)
         {
-            GameObject g = Instantiate(EffectPrefab, slot.transform);
-            g.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.AngleAxis(0, new(0, 0, 1)));
-            Effect e = g.GetComponent<Effect>();
+            Effect e = CreateTableActor<Effect>(EffectPrefab, slot, 0);
             e.Initialize(this);
             foreach (Type script in scriptTypes)
             {
@@ -666,9 +666,7 @@ namespace CardGame
         internal Field PlayField(int[] choices = null)
         {
             OnSelfPlayed?.Invoke(this, new(CardType.Field, null, choices));
-            GameObject g = Instantiate(TableActorPrefab, GameManager.Instance.FieldSlot.transform);
-            g.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.AngleAxis(-90, new(0, 0, 1)));
-            Field f = g.GetComponent<Field>();
+            Field f = CreateTableActor<Field>(TableActorPrefab, GameManager.Instance.FieldSlot, -90);
             f.Initialize(this);
             if (!GameManager.Instance.IsSimulation) f.audioSource.PlayOneShot(cardPlaced);
             foreach (Type script in scriptTypes)
@@ -677,6 +675,16 @@ namespace CardGame
             }
             GameManager.Instance.RefreshHandVisibility();
             return f;
+        }
+
+        private static T CreateTableActor<T>(GameObject prefab, CardSlot slot, int angle) where T : TableActor
+        {
+            GameManager game = GameManager.Instance;
+            if (game.IsForecast) return game.CreateForecastPiece<T>(slot.transform);
+
+            GameObject piece = Instantiate(prefab, slot.transform);
+            piece.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.AngleAxis(angle, Vector3.forward));
+            return piece.GetComponent<T>();
         }
     }
 }

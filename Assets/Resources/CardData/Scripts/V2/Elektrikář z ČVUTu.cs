@@ -4,15 +4,11 @@ using UnityEngine;
 using CardGame;
 using System;
 
-public class Elektrikář_z_ČVUTu : CardScriptBase
+public class Elektrikář_z_ČVUTu : TargetableCardScriptBase
 {
-    TableActor target;
-    public override bool OnBeforePlayed(CardPlayContext context) =>
-        context.TrySelectTarget(TargetValidate, out target);
-
-    protected override void OnSelfPlayed(object sender, TargetlessEventArgs e)
+    protected override void OnSelfPlayed(object sender, Card.CardPlayedEventArgs e)
     {
-        Minion targetMinion = (Minion)target;
+        if (e.Target is not Minion targetMinion) return;
         int oldHealth = targetMinion.Health;
         int oldAttack = targetMinion.Attack;
         targetMinion.Attack = oldHealth;

@@ -6,7 +6,7 @@ namespace CardGame
 {
     public partial class GameManager
     {
-        private const int SimulationActionLimit = 200;
+        public const int MaxActionsPerAiTurn = 200;
         public bool IsSimulation { get; private set; }
         internal GameObject SimulationMinionPrefab { get; private set; }
         internal GameObject SimulationFieldPrefab { get; private set; }
@@ -22,10 +22,18 @@ namespace CardGame
             if (Instance != null)
                 throw new InvalidOperationException("A game is already active.");
 
-            GameObject root = new("AI match");
+            return CreateSimulationBoard(database, cardPrefab, minionPrefab, fieldPrefab, effectPrefab);
+        }
+
+        private static GameManager CreateSimulationBoard(Dictionary<int, CardData.CardData> database,
+            GameObject cardPrefab, GameObject minionPrefab, GameObject fieldPrefab, GameObject effectPrefab, bool forecast = false)
+        {
+            GameObject root = new(forecast ? "AI forecast" : "AI match");
             root.SetActive(false);
             GameManager game = root.AddComponent<GameManager>();
             game.IsSimulation = true;
+            game.IsForecast = forecast;
+            if (forecast) forecastInstance = game;
             game.CardDatabase = database;
             game.CardPrefab = cardPrefab;
             game.SimulationMinionPrefab = minionPrefab;
@@ -92,11 +100,7 @@ namespace CardGame
             int[] opponentCards = (int[])secondDeck.Clone();
             ownCards.Shuffle();
             opponentCards.Shuffle();
-            LoadDeck(decks[P.P1], ownCards);
-            LoadDeck(decks[P.P2], opponentCards);
-            InitializeHeroHealth();
-            DealOpeningHands();
-            if (!gameEnding) StartTurn();
+            StartReplayableGame(ownCards, opponentCards);
         }
 
         public void RunSimulationTurn(AIPlayerBase bot)
@@ -120,9 +124,7 @@ namespace CardGame
             if (!simulationTurnEnded)
                 throw new InvalidOperationException($"{bot.GetType().Name} returned without ending its turn.");
 
-            bool localTurn = OnTurn;
-            OnTurn = !localTurn;
-            ResolveTurnTransition(localTurn, OnTurn);
+            AdvanceOfflineTurn();
         }
 
         private void TakeSimulationAction(PlayerAction action)
@@ -130,8 +132,8 @@ namespace CardGame
             if (gameEnding) return;
             if (!simulationBotPlaying || simulationTurnEnded)
                 throw new InvalidOperationException("The bot submitted an action outside its turn.");
-            if (++simulationActions > SimulationActionLimit)
-                throw new InvalidOperationException($"The bot exceeded {SimulationActionLimit} actions in one turn.");
+            if (++simulationActions > MaxActionsPerAiTurn)
+                throw new InvalidOperationException($"The bot exceeded {MaxActionsPerAiTurn} actions in one turn.");
 
             TakeAction(PlayerOnTurn, action);
         }

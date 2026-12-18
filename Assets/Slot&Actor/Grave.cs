@@ -65,7 +65,7 @@ namespace CardGame
         public void Clear()
         {
             for (int i = transform.childCount - 1; i >= 0; i--)
-                Destroy(transform.GetChild(i).gameObject);
+                GameManager.DestroyGamePiece(transform.GetChild(i).gameObject);
             pile.Cards.Clear();
             pile.NotifyChanged();
         }
@@ -96,7 +96,7 @@ namespace CardGame
         {
             if (pile.Cards.Remove(item))
             {
-                Destroy(item.gameObject);
+                GameManager.DestroyGamePiece(item.gameObject);
                 pile.NotifyChanged();
                 return true;
             }
@@ -123,7 +123,7 @@ namespace CardGame
         {
             Card item = pile.Cards[index];
             pile.Cards.RemoveAt(index);
-            Destroy(item.gameObject);
+            GameManager.DestroyGamePiece(item.gameObject);
             pile.NotifyChanged();
         }
 
