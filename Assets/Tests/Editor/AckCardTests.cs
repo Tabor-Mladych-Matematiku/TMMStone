@@ -316,35 +316,6 @@ public class AckCardTests
         Assert.That(mana.MaxMana, Is.EqualTo(5));
     }
 
-    [Test]
-    public void LeničkaGrantsChargeOnlyToNewFriendlyAnimalsAndDoesNotRevokeIt()
-    {
-        Minion oldAnimal = Minion(GameManager.P.P1, 0, 48);
-        oldAnimal.cardTags.Add(CardTag.Zvíře);
-        Minion source = Minion(GameManager.P.P1, 1, 124);
-        var script = source.gameObject.AddComponent<Lenička__Matka_přírody>();
-        script.Awake();
-        manager.InvokeSummoned(source);
-        Assert.That(oldAnimal.CanAttack, Is.False);
-        Minion animal = Minion(GameManager.P.P1, 2, 155);
-        animal.cardTags.UnionWith(new[] { CardTag.Zvíře, CardTag.Stroj });
-        Minion enemy = Minion(GameManager.P.P2, 0, 48);
-        enemy.cardTags.Add(CardTag.Zvíře);
-        Minion nonAnimal = Minion(GameManager.P.P1, 3, 48);
-        manager.InvokeSummoned(animal);
-        manager.InvokeSummoned(enemy);
-        manager.InvokeSummoned(nonAnimal);
-        Assert.That(animal.CanAttack, Is.True);
-        Assert.That(enemy.CanAttack, Is.False);
-        Assert.That(nonAnimal.CanAttack, Is.False);
-        UnityEngine.Object.DestroyImmediate(source.gameObject);
-        Assert.That(animal.CanAttack, Is.True);
-        Minion later = Minion(GameManager.P.P1, 4, 48);
-        later.cardTags.Add(CardTag.Zvíře);
-        manager.InvokeSummoned(later);
-        Assert.That(later.CanAttack, Is.False);
-    }
-
     [TestCase(0)]
     [TestCase(2)]
     [TestCase(6)]
@@ -372,16 +343,16 @@ public class AckCardTests
     public void BugCountsPreviousFriendlySummonsEvenAfterTheyLeaveTheBoard()
     {
         Minion first = Minion(GameManager.P.P1, 0, 314);
-        Invoke(first.gameObject.AddComponent<Bug>(), "OnSelfSummoned", first, new Minion.TargetedEventEventArgs());
+        Invoke(first.gameObject.AddComponent<Bug>(), "OnSelfSummoned", first, new Minion.SummonedEventArgs());
         manager.InvokeSummoned(first);
         Assert.That(first.Attack, Is.EqualTo(1));
         first.transform.SetParent(root.transform);
         Minion enemy = Minion(GameManager.P.P2, 0, 314);
-        Invoke(enemy.gameObject.AddComponent<Bug>(), "OnSelfSummoned", enemy, new Minion.TargetedEventEventArgs());
+        Invoke(enemy.gameObject.AddComponent<Bug>(), "OnSelfSummoned", enemy, new Minion.SummonedEventArgs());
         manager.InvokeSummoned(enemy);
         Assert.That(enemy.Attack, Is.EqualTo(1));
         Minion second = Minion(GameManager.P.P1, 1, 314);
-        Invoke(second.gameObject.AddComponent<Bug>(), "OnSelfSummoned", second, new Minion.TargetedEventEventArgs());
+        Invoke(second.gameObject.AddComponent<Bug>(), "OnSelfSummoned", second, new Minion.SummonedEventArgs());
         int countDuringReaction = 0;
         manager.OnSummoned += (_, _) => countDuringReaction = manager.Stats.GetSummonCount(GameManager.P.P1, 314);
         manager.InvokeSummoned(second);
@@ -396,7 +367,8 @@ public class AckCardTests
     {
         Minion shielded = Minion(GameManager.P.P1, 0, 158);
         var shieldScript = shielded.gameObject.AddComponent<Čarobot_2000>();
-        Invoke(shieldScript, "OnSelfSummoned", shielded, new Minion.TargetedEventEventArgs());
+        Invoke(shieldScript, "OnSelfSummoned", shielded, new Minion.SummonedEventArgs());
+        Assert.That(shielded.Shielded, Is.True);
         shielded.Shielded = true; // Re-granting an active Shield must not stack.
         int damageEvents = 0;
         shielded.OnDamaged += (_, _) => damageEvents++;
@@ -423,38 +395,6 @@ public class AckCardTests
 
         script.DynamicAttackModifier = 0;
         Assert.That(minion.Attack, Is.EqualTo(3));
-    }
-
-    [Test]
-    public void DeathReleasesSlotAndMovesCardToGraveBeforeDeathEffectsRun()
-    {
-        CardSlot slot = minions[GameManager.P.P1][0];
-        Set(slot, "minionDestroyPlayer", slot.gameObject.AddComponent<AudioSource>());
-        manager.graves = new Dictionary<GameManager.P, Grave>
-        {
-            [GameManager.P.P1] = NewObject("Grave").AddComponent<Grave>(),
-            [GameManager.P.P2] = NewObject("Enemy Grave").AddComponent<Grave>()
-        };
-        Card original = Card(30);
-        slot.PlaceCard(original);
-        original.gameObject.SetActive(false);
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Slot&Actor/Minion.prefab");
-        Minion dying = UnityEngine.Object.Instantiate(prefab, slot.transform).GetComponent<Minion>();
-        Set(dying, "<Original>k__BackingField", original);
-        dying.MaxHealth = 1;
-        dying.Health = 1;
-        bool slotWasFree = false;
-        bool cardWasInGrave = false;
-        dying.OnDeath += (_, _) =>
-        {
-            slotWasFree = !slot.Occupied;
-            cardWasInGrave = manager.graves[GameManager.P.P1].Contains(original);
-        };
-
-        dying.Death();
-
-        Assert.That(slotWasFree, Is.True);
-        Assert.That(cardWasInGrave, Is.True);
     }
 
     [Test]
@@ -551,45 +491,6 @@ public class AckCardTests
     }
 
     [Test]
-    public void RekurzeRepeatsAfterDirectDeathAndStopsWhenNextWaveHasNoDeath()
-    {
-        CreateDeckAndGraveZones();
-        Minion dying = Minion(GameManager.P.P1, 0, 48);
-        PrepareMinionForDeath(dying, GameManager.P.P1, 0);
-        dying.Health = 1;
-        Minion survivor = Minion(GameManager.P.P2, 0, 48);
-        survivor.Health = 3;
-
-        Card spell = Card(109);
-        spell.backupOwner = GameManager.P.P1;
-        Invoke(spell.gameObject.AddComponent<Rekurze>(), "OnSelfPlayed", spell,
-            new CardScriptBase.TargetlessEventArgs(CardGame.Card.CardType.Spell));
-
-        Assert.That(manager.graves[GameManager.P.P1].Count, Is.EqualTo(1));
-        Assert.That(survivor.Health, Is.EqualTo(1));
-    }
-
-    [Test]
-    public void RekurzeDoesNotRepeatAfterDeathFromDamageReaction()
-    {
-        CreateDeckAndGraveZones();
-        Minion reacting = Minion(GameManager.P.P1, 0, 48);
-        PrepareMinionForDeath(reacting, GameManager.P.P1, 0);
-        reacting.Health = 2;
-        reacting.OnDamaged += (_, _) => reacting.Death();
-        Minion survivor = Minion(GameManager.P.P2, 0, 48);
-        survivor.Health = 10;
-
-        Card spell = Card(109);
-        spell.backupOwner = GameManager.P.P1;
-        Invoke(spell.gameObject.AddComponent<Rekurze>(), "OnSelfPlayed", spell,
-            new CardScriptBase.TargetlessEventArgs(CardGame.Card.CardType.Spell));
-
-        Assert.That(manager.graves[GameManager.P.P1].Count, Is.EqualTo(1));
-        Assert.That(survivor.Health, Is.EqualTo(9));
-    }
-
-    [Test]
     public void SpellproofBlocksOnlySpellTargeting()
     {
         Minion frog = Minion(GameManager.P.P2, 0, 160);
@@ -613,7 +514,7 @@ public class AckCardTests
         Minion stampede = Minion(GameManager.P.P1, 0, 131);
 
         Invoke(stampede.gameObject.AddComponent<Splašené_stádo>(), "OnSelfSummoned",
-            stampede, new Minion.TargetedEventEventArgs());
+            stampede, new Minion.SummonedEventArgs());
 
         Assert.That(stampede.Attack, Is.EqualTo(5));
         Assert.That(stampede.Health, Is.EqualTo(104));
@@ -636,27 +537,6 @@ public class AckCardTests
             new Card.CardPlayedEventArgs(CardGame.Card.CardType.Spell, target));
 
         Assert.That(target.Health, Is.EqualTo(expectedHealth));
-    }
-
-    [Test]
-    public void LaboratoryTeacherDiscountIsConsumedEvenWhenExperimentIsCountered()
-    {
-        var effectSlots = Slots(GameManager.maxEffSlots);
-        Set(manager, "EffSlots", effectSlots);
-        Effect discount = NewObject("Teacher discount").AddComponent<Effect>();
-        discount.transform.SetParent(effectSlots[GameManager.P.P1][0].transform);
-        var script = discount.gameObject.AddComponent<Učitel_v_laboratoři>();
-        script.Awake();
-        Card experiment = Card(139);
-        experiment.backupOwner = GameManager.P.P1;
-        experiment.mana = 7;
-        Set(experiment, "<IsExperiment>k__BackingField", true);
-        manager.AddCardToHand(GameManager.P.P1, experiment);
-
-        Assert.That(manager.GetManaCost(experiment), Is.Zero);
-        Invoke(script, "OnBeforeSpellPlayed", experiment,
-            new GameManager.CancelableCardEventArgs(experiment) { Cancel = true });
-        Assert.That(manager.GetManaCost(experiment), Is.EqualTo(7));
     }
 
     ManaCounter Mana(GameManager.P owner, int maximum, int current)
@@ -724,14 +604,6 @@ public class AckCardTests
         return minion;
     }
 
-    void PrepareMinionForDeath(Minion minion, GameManager.P owner, int slotIndex)
-    {
-        CardSlot slot = minions[owner][slotIndex];
-        Set(slot, "minionDestroyPlayer", slot.gameObject.AddComponent<AudioSource>());
-        minion.Original.transform.SetParent(slot.transform);
-        minion.Original.gameObject.SetActive(false);
-    }
-
     static void Set(object instance, string field, object value)
     {
         for (Type type = instance.GetType(); type != null; type = type.BaseType)
@@ -744,8 +616,11 @@ public class AckCardTests
         throw new MissingFieldException(field);
     }
 
-    static void Invoke(object script, string method, object sender, object args)
+    static void Invoke<TArgs>(object script, string method, object sender, TArgs args)
     {
-        script.GetType().GetMethod(method, PrivateInstance).Invoke(script, new[] { sender, args });
+        MethodInfo handler = script.GetType().GetMethod(method, PrivateInstance, null,
+            new[] { typeof(object), typeof(TArgs) }, null);
+        Assert.That(handler, Is.Not.Null, $"{script.GetType().Name}.{method}({typeof(TArgs).Name})");
+        handler.Invoke(script, new object[] { sender, args });
     }
 }

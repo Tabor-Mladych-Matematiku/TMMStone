@@ -1,16 +1,11 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using CardGame;
 using NUnit.Framework;
-using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 public class ControlTransferTests
 {
-    GameObject root;
     GameManager manager;
     Dictionary<GameManager.P, CardSlot[]> slots;
     readonly List<Minion> createdMinions = new();
@@ -18,23 +13,10 @@ public class ControlTransferTests
     [SetUp]
     public void SetUp()
     {
-        root = new GameObject("Control transfer test");
-        manager = Child("Manager").AddComponent<GameManager>();
-        manager.enabled = false; // No scene startup; exercise synchronous game logic only.
-        Set(manager, "resolvingLocalTurn", (bool?)true);
-        slots = new Dictionary<GameManager.P, CardSlot[]>();
-        manager.graves = new Dictionary<GameManager.P, Grave>();
-        foreach (GameManager.P player in new[] { GameManager.P.P1, GameManager.P.P2 })
-        {
-            slots[player] = Enumerable.Range(0, GameManager.maxMinionSlots).Select(index =>
-            {
-                CardSlot slot = Child("Slot").AddComponent<CardSlot>();
-                slot.Initialize(player, index);
-                return slot;
-            }).ToArray();
-            manager.graves[player] = Child("Grave").AddComponent<Grave>();
-        }
-        Set(manager, "minionSlots", slots);
+        manager = GameManager.CreateSimulation(null, null, null, null, null);
+        manager.OnTurn = true;
+        slots = manager.AllCharacterSlots.Where(slot => slot is not HPCounter)
+            .GroupBy(slot => slot.Owner).ToDictionary(side => side.Key, side => side.ToArray());
     }
 
     [TearDown]
@@ -43,7 +25,7 @@ public class ControlTransferTests
         foreach (Minion minion in createdMinions)
             if (minion != null) UnityEngine.Object.DestroyImmediate(minion.gameObject);
         createdMinions.Clear();
-        UnityEngine.Object.DestroyImmediate(root);
+        if (manager != null) UnityEngine.Object.DestroyImmediate(manager.gameObject);
     }
 
     [TestCase(GameManager.P.P1, GameManager.P.P2)]
@@ -117,9 +99,10 @@ public class ControlTransferTests
         Assert.That(deaths + discards, Is.Zero);
 
         // Destroy is deferred: global listeners must already be detached in this frame.
-        var played = (EventHandler<Card.CardPlayedEventArgs>)typeof(GameManager)
-            .GetField("OnPlayed", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(manager);
-        played?.Invoke(card, new Card.CardPlayedEventArgs(Card.CardType.Spell, null));
+        Card spell = new GameObject("Spell").AddComponent<Card>();
+        spell.cardType = Card.CardType.Spell;
+        manager.AddCardToHand(GameManager.P.P1, spell);
+        manager.OnUICastSpell(0);
         Assert.That(minion.Attack, Is.EqualTo(2));
     }
 
@@ -150,7 +133,7 @@ public class ControlTransferTests
         Assert.That(house.CanAttack, Is.False);
         house.StartTurn(true); // A lazy board traversal can visit the new slot as well.
         Assert.That(house.Owner, Is.EqualTo(GameManager.P.P2));
-        Set(manager, "resolvingLocalTurn", (bool?)false);
+        manager.OnTurn = false;
         house.StartTurn(false);
         Assert.That(slots[GameManager.P.P1][6].GetMinion(), Is.SameAs(house));
         Assert.That(house.CanAttack, Is.False);
@@ -159,45 +142,18 @@ public class ControlTransferTests
 
     Minion CreateMinion(GameManager.P owner, int index)
     {
-        GameObject cardObject = Child("Card", typeof(RectTransform));
-        cardObject.SetActive(false);
-        Card card = cardObject.AddComponent<Card>();
-        slots[owner][index].PlaceCard(card);
+        CardSlot slot = slots[owner][index];
+        Card card = new GameObject("Card").AddComponent<Card>();
+        card.cardname = "Control transfer minion";
+        card.stats = new[] { 2, 10 };
+        slot.PlaceCard(card);
+        card.gameObject.SetActive(false);
 
-        GameObject body = Child("Minion", typeof(RectTransform), typeof(Image));
-        body.SetActive(false);
-        body.transform.SetParent(slots[owner][index].transform, false);
+        GameObject body = new("Minion");
+        body.transform.SetParent(slot.transform, false);
         Minion minion = body.AddComponent<Minion>();
-        Image graphic = body.GetComponent<Image>();
-        Set(minion, "graphic", graphic);
-        Set(minion, "HighlightRim", graphic);
-        Set(minion, "AttackLabel", Child("Attack", typeof(RectTransform)).AddComponent<TextMeshProUGUI>());
-        Set(minion, "HealthLabel", Child("Health", typeof(RectTransform)).AddComponent<TextMeshProUGUI>());
-        Set(minion, "original", card);
-        body.SetActive(true);
-        minion.MaxHealth = 10;
-        minion.Health = 10;
-        minion.Attack = 2;
         createdMinions.Add(minion);
+        minion.Initialize(card);
         return minion;
-    }
-
-    GameObject Child(string name, params Type[] components)
-    {
-        var result = new GameObject(name, components);
-        result.transform.SetParent(root.transform, false);
-        return result;
-    }
-
-    static void Set(object instance, string name, object value)
-    {
-        for (Type type = instance.GetType(); type != null; type = type.BaseType)
-        {
-            FieldInfo field = type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-            if (field == null) continue;
-            field.SetValue(instance, value);
-            return;
-        }
-        throw new MissingFieldException(name);
     }
 }

@@ -1,5 +1,5 @@
 {
     "name": "ControlTransfer.Tests",
-    "references": ["TMMGameActors", "CardScripts", "Unity.TextMeshPro", "Unity.ugui", "Unity.Netcode.Runtime"],
+    "references": ["TMMGameActors", "CardScripts", "CardData", "ManaCounter", "Unity.Netcode.Runtime"],
     "optionalUnityReferences": ["TestAssemblies"]
 }
