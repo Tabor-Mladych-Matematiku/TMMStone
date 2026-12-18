@@ -20,10 +20,13 @@ public class HPCounter : CardSlot
         set
         {
             h = value;
-            HPLabel.text = value.ToString();
-            circles[0].gameObject.SetActive(h >= 10);
-            circles[1].gameObject.SetActive(h >= 20);
-            circles[2].gameObject.SetActive(h >= 30);
+            if (HPLabel != null) HPLabel.text = value.ToString();
+            if (circles?.Length >= 3)
+            {
+                circles[0].gameObject.SetActive(h >= 10);
+                circles[1].gameObject.SetActive(h >= 20);
+                circles[2].gameObject.SetActive(h >= 30);
+            }
             if (h <= 0) Death?.Invoke(this,new()) ;
         }
     }

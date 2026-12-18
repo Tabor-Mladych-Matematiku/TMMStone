@@ -9,7 +9,6 @@ using Unity.Mathematics;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
-using UnityEngine.Purchasing;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -87,7 +86,7 @@ namespace CardGame
 
     }
 
-    public class GameManager : NetworkBehaviour
+    public partial class GameManager : NetworkBehaviour
     {
         private static WaitForSecondsRealtime _waitForSecondsRealtime0_5 = new WaitForSecondsRealtime(0.5f);
 
@@ -276,7 +275,8 @@ namespace CardGame
         public void OnAIPlayField(int cardindex) => OnAITakeAction(PlayerAction.PlayCardAction(cardindex, -1));
         public void OnAITakeAction(PlayerAction action)
         {
-            TakeAction(P.P2, action);//Play it out
+            if (IsSimulation) TakeSimulationAction(action);
+            else TakeAction(P.P2, action);
         }
         #endregion AI
 
@@ -444,10 +444,11 @@ namespace CardGame
 
         public bool OnTurn
         {
-            get => resolvingLocalTurn ?? IsServer == ServerOnTurn.Value;
+            get => resolvingLocalTurn ?? (IsSimulation ? simulationLocalTurn : IsServer == ServerOnTurn.Value);
             set
             {
-                if (IsServer) ServerOnTurn.Value = value;
+                if (IsSimulation) simulationLocalTurn = value;
+                else if (IsServer) ServerOnTurn.Value = value;
                 else ServerOnTurn.Value = !value;
             }
         }
@@ -477,7 +478,7 @@ namespace CardGame
             };
 
         }
-        private IEnumerator Start()
+        private void InitializeBoard()
         {
             for (int i = 0; i < maxMinionSlots; i++)
             {
@@ -522,6 +523,13 @@ namespace CardGame
             HPCounters[P.P2].Initialize(P.P2, 2 * maxMinionSlots + 1);
             HPCounters[P.P1].Death += (_, _) => GameManager_PlayerDeath(P.P1);
             HPCounters[P.P2].Death += (_, _) => GameManager_PlayerDeath(P.P2);
+        }
+
+        private IEnumerator Start()
+        {
+            if (IsSimulation) yield break;
+
+            InitializeBoard();
             //Load cards
             SetLoadingProgress(0.02f, "Loading card data...");
             cardPrefabHandle = Addressables.LoadAssetAsync<GameObject>(CardAddressable.RuntimeKey);
@@ -583,6 +591,8 @@ namespace CardGame
         {
             if (gameEnding) return;
             gameEnding = true;
+            if (IsSimulation) return;
+
             MatchResults.Complete(result, outcome);
             EndTurnBtn.interactable = false;
             ClearHighlights();
@@ -614,6 +624,8 @@ namespace CardGame
 
         private void Update()
         {
+            if (IsSimulation) return;
+
             UpdateEndTurnButtonColor();
 
             if (cursor is Card targetingCard
@@ -780,20 +792,17 @@ namespace CardGame
             int[] OppDeckList;
             if (string.IsNullOrEmpty(OwnDeckData) || string.IsNullOrEmpty(AIDeckData))//This uses decks from Assets and is Debug only
             {//TODO: probably remove this and use the json from PlayerData
-                OwnDeckList = GetCardIDs((List<object>)MiniJson.JsonDecode(Resources.Load<TextAsset>("CardData/MyDeck").text));
-                OppDeckList = GetCardIDs((List<object>)MiniJson.JsonDecode(Resources.Load<TextAsset>("CardData/OppDeck").text));
+                OwnDeckList = DeckStorage.ParseCardIds(Resources.Load<TextAsset>("CardData/MyDeck").text);
+                OppDeckList = DeckStorage.ParseCardIds(Resources.Load<TextAsset>("CardData/OppDeck").text);
             }
             else
             {
-                OwnDeckList = GetCardIDs((List<object>)MiniJson.JsonDecode(OwnDeckData));
-                OppDeckList = GetCardIDs((List<object>)MiniJson.JsonDecode(AIDeckData));
+                OwnDeckList = DeckStorage.ParseCardIds(OwnDeckData);
+                OppDeckList = DeckStorage.ParseCardIds(AIDeckData);
             }
             LoadDeck(decks[P.P1], OwnDeckList);
             LoadDeck(decks[P.P2], OppDeckList);
-            HPCounters[P.P1].maxHP = MaxHealths[P.P1];
-            HPCounters[P.P2].maxHP = MaxHealths[P.P2];
-            HPCounters[P.P1].Health = MaxHealths[P.P1];
-            HPCounters[P.P2].Health = MaxHealths[P.P2];
+            InitializeHeroHealth();
             LoadingScreen.SetActive(false);
             DealOpeningHands();
 
@@ -835,20 +844,17 @@ namespace CardGame
             {
                 string debugstringchoice = "MyDeck";
                 if (IsServer) debugstringchoice = "OppDeck";
-                OwnDeckList = GetCardIDs((List<object>)MiniJson.JsonDecode(Resources.Load<TextAsset>("CardData/" + debugstringchoice).text));//TODO import from json in PlayerData
+                OwnDeckList = DeckStorage.ParseCardIds(Resources.Load<TextAsset>("CardData/" + debugstringchoice).text);//TODO import from json in PlayerData
             }
             else//This should be set from LobbyUI
             {
-                OwnDeckList = GetCardIDs((List<object>)MiniJson.JsonDecode(OwnDeckData));
+                OwnDeckList = DeckStorage.ParseCardIds(OwnDeckData);
             }
             if (!DEBUG) OwnDeckList.Shuffle();
             LoadDeck(decks[P.P1], OwnDeckList);
 
 
-            HPCounters[P.P1].maxHP = MaxHealths[P.P1];
-            HPCounters[P.P2].maxHP = MaxHealths[P.P2];
-            HPCounters[P.P1].Health = MaxHealths[P.P1];
-            HPCounters[P.P2].Health = MaxHealths[P.P2];
+            InitializeHeroHealth();
             ownNetworkDeck = OwnDeckList;
             networkGameReady = true;
             if (!IsServer)
@@ -870,22 +876,19 @@ namespace CardGame
             base.OnNetworkDespawn();
         }
 
-        private int[] GetCardIDs(List<object> DecodedDeckList)
+        private void InitializeHeroHealth()
         {
-            int[] ids = new int[DecodedDeckList.Count];
-
-            for (int i = 0; i < DecodedDeckList.Count; i++)
+            foreach (var (player, counter) in HPCounters)
             {
-                long item = (long)DecodedDeckList[i];
-                ids[i] = (int)item;
+                counter.maxHP = MaxHealths[player];
+                counter.Health = counter.maxHP;
             }
-            return ids;
         }
         private void LoadDeck(Deck d, int[] ids)
         {
             foreach (int id in ids)
             {
-                d.Add(Instantiate(CardPrefab).GetComponent<Card>().Initialize(CardDatabase[id], id));
+                d.Add(CreateCard(id));
             }
 
         }
@@ -906,22 +909,16 @@ namespace CardGame
             }
 
             TurnCount++;
-            if (!localOnTurn)
+            if (!IsSimulation)
             {
-                EndTurnBtn.GetComponentInChildren<TextMeshProUGUI>().text = "Opponents Turn";
-                EndTurnBtn.interactable = false;
-                if (OppManaCounter.MaxMana < 10) OppManaCounter.MaxMana++;
-                OppManaCounter.Mana = OppManaCounter.MaxMana;
-                DrawCard(P.P2);
+                EndTurnBtn.GetComponentInChildren<TextMeshProUGUI>().text = localOnTurn ? "End Turn" : "Opponents Turn";
+                EndTurnBtn.interactable = localOnTurn && !minionTargeting;
             }
-            else
-            {
-                EndTurnBtn.GetComponentInChildren<TextMeshProUGUI>().text = "End Turn";
-                EndTurnBtn.interactable = !minionTargeting;
-                if (OwnManaCounter.MaxMana < 10) OwnManaCounter.MaxMana++;
-                OwnManaCounter.Mana = OwnManaCounter.MaxMana;
-                DrawCard(P.P1);
-            }
+            P player = localOnTurn ? P.P1 : P.P2;
+            ManaCounter mana = ManaCounters[player];
+            if (mana.MaxMana < 10) mana.MaxMana++;
+            mana.Mana = mana.MaxMana;
+            DrawCard(player);
         }
         public void DrawCard(P who)//We are true opp is false.
         {
@@ -975,24 +972,27 @@ namespace CardGame
         }
         public void AddCardToHandByID(P who, int ID, bool discardExcesive = false)
         {
-            AddCardToHand(who, Instantiate(CardPrefab).GetComponent<Card>().Initialize(CardDatabase[ID], ID), discardExcesive);
+            AddCardToHand(who, CreateCard(ID), discardExcesive);
         }
         public void AddCardToDeckByID(P who, int ID)
         {
-            decks[who].Add(Instantiate(CardPrefab).GetComponent<Card>().Initialize(CardDatabase[ID], ID));
+            decks[who].Add(CreateCard(ID));
         }
         public void AddCardToDeckAtRandomByID(P who, int ID)
         {
-            Card card = Instantiate(CardPrefab).GetComponent<Card>().Initialize(CardDatabase[ID], ID);
+            Card card = CreateCard(ID);
             decks[who].AddRandom(card);
         }
+
+        private Card CreateCard(int id) => Instantiate(CardPrefab, IsSimulation ? transform : null)
+            .GetComponent<Card>().Initialize(CardDatabase[id], id);
 
         public Minion SummonMinion(P who, int id)
         {
             int slotIndex = GetNextFreeMinionSlot(who);
             if (slotIndex == -1) return null;
 
-            Card card = Instantiate(CardPrefab).GetComponent<Card>().Initialize(CardDatabase[id], id);
+            Card card = CreateCard(id);
             CardSlot slot = minionSlots[who][slotIndex];
             slot.PlaceCard(card);
             card.gameObject.SetActive(false);
@@ -1297,6 +1297,14 @@ namespace CardGame
 
         public void ToggleTurnOffline()
         {
+            if (IsSimulation)
+            {
+                if (!simulationBotPlaying || simulationTurnEnded)
+                    throw new InvalidOperationException("The bot can end only its current turn.");
+                simulationTurnEnded = true;
+                return;
+            }
+
             bool previousLocalTurn = OnTurn;
             ServerOnTurn.Value = !ServerOnTurn.Value;
             ResolveTurnTransition(previousLocalTurn, OnTurn);
@@ -1472,11 +1480,11 @@ namespace CardGame
             if (targetingArrow != null) Destroy(targetingArrow);
             if (targetingArrowMaterial != null) Destroy(targetingArrowMaterial);
             if (cardPrefabHandle.IsValid()) Addressables.Release(cardPrefabHandle);
-            ReleaseSharedAssets();
+            if (!IsSimulation) ReleaseSharedAssets();
 
             if (Instance == this)
             {
-                CardArt.ReleaseAll();
+                if (!IsSimulation) CardArt.ReleaseAll();
                 Instance = null;
             }
             base.OnDestroy();

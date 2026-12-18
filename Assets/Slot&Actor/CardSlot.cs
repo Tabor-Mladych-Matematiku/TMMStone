@@ -45,6 +45,7 @@ namespace CardGame
         public int index;
         public virtual void Start()
         {
+            if (GameManager.Instance != null && GameManager.Instance.IsSimulation) return;
             minionDestroyPlayer = gameObject.AddComponent<AudioSource>();
             minionDestroyPlayer.clip = Resources.Load<AudioClip>("Sounds/MinionDestroyed");
         }
@@ -71,7 +72,7 @@ namespace CardGame
         public void RemoveMinion(Minion minion)
         {
             RemoveActor(minion);
-            minionDestroyPlayer.Play();
+            if (minionDestroyPlayer != null) minionDestroyPlayer.Play();
         }
         public void RemoveActor(TableActor actor = null)
         {

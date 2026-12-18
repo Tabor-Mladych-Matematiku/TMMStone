@@ -19,6 +19,7 @@ namespace CardGame
         internal override void Awake()
         {
             base.Awake();
+            if (HighlightRim == null) return;
             defaultColor = HighlightRim.color;
             highlightColor = new(defaultColor.r, defaultColor.g, defaultColor.b, 0.8f);
             attkColor = new(defaultColor.g, defaultColor.r, defaultColor.b, 0.8f);

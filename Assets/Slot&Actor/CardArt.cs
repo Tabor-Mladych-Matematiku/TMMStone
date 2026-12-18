@@ -24,6 +24,12 @@ namespace CardGame
 
         public static void Load(string address, Action<Sprite> completed)
         {
+            if (GameManager.Instance != null && GameManager.Instance.IsSimulation)
+            {
+                completed(null);
+                return;
+            }
+
             if (Handles.TryGetValue(address, out AsyncOperationHandle<Sprite> existing))
             {
                 if (existing.IsDone)

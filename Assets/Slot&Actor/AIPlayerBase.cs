@@ -7,6 +7,7 @@ public class AIPlayerBase : MonoBehaviour
 {
     public virtual void OnTurnStart()
     {
-        Debug.Log("AIPlayerBase.OnTurnStart");
+        if (CardGame.GameManager.Instance?.IsSimulation != true)
+            Debug.Log("AIPlayerBase.OnTurnStart");
     }
 }

@@ -12,6 +12,7 @@ public class ManaCounter : MonoBehaviour
         set
         {
             m = value;
+            if (ManaCrystalImage[0] == null) return;
 
             for (int i = 0; i < Mathf.Min(m,10); i++)
             {
@@ -30,6 +31,7 @@ public class ManaCounter : MonoBehaviour
         set
         {
             mm = value;
+            if (ManaCrystalImage[0] == null) return;
             for (int i = 0; i < mm; i++)
             {
                 if(ManaCrystalImage[i].color==HiddenColor) ManaCrystalImage[i].color = DimColor;
@@ -46,6 +48,7 @@ public class ManaCounter : MonoBehaviour
     private Color HiddenColor = Color.clear;
     void Start()
     {
+        if (transform.childCount == 0) return;
         for (int i = 0; i < ManaCrystalImage.Length; i++) {
             ManaCrystalImage[i] = transform.GetChild(i).GetComponent<Image>();
         }

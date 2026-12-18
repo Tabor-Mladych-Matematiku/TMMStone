@@ -158,6 +158,7 @@ namespace CardGame
         }
         private void Update()
         {
+            if (GameManager.Instance != null && GameManager.Instance.IsSimulation) return;
             UpdateManaCost();
             UpdatePlayableOutline();
             if (GameManager.Instance.cursor != this) return;
@@ -265,10 +266,13 @@ namespace CardGame
 
             if (!loadGameplay) return this;
             if (cardType == CardType.Minion)
-                TableActorPrefab = GetLoadedSharedAsset(minionPrefabHandle, MinionAddressable);
+                TableActorPrefab = GameManager.Instance?.SimulationMinionPrefab
+                    ?? GetLoadedSharedAsset(minionPrefabHandle, MinionAddressable);
             else if (cardType == CardType.Field)
-                TableActorPrefab = GetLoadedSharedAsset(fieldPrefabHandle, FieldAddressable);
-            EffectPrefab = GetLoadedSharedAsset(effectPrefabHandle, EffectAddressable);
+                TableActorPrefab = GameManager.Instance?.SimulationFieldPrefab
+                    ?? GetLoadedSharedAsset(fieldPrefabHandle, FieldAddressable);
+            EffectPrefab = GameManager.Instance?.SimulationEffectPrefab
+                ?? GetLoadedSharedAsset(effectPrefabHandle, EffectAddressable);
 
             if (data.scripts != null)
             {
@@ -625,7 +629,7 @@ namespace CardGame
             g.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.AngleAxis(-90, new(0, 0, 1)));
             Minion m = g.GetComponent<Minion>();
             m.Initialize(this);
-            if (playSound) m.audioSource.PlayOneShot(cardPlaced);//Cannot do it on card cuz that one gets disabled and cannot do sounds thus
+            if (playSound && !GameManager.Instance.IsSimulation) m.audioSource.PlayOneShot(cardPlaced);
             return m;
         }
 
@@ -644,7 +648,7 @@ namespace CardGame
                 effect.isExperiment = true;
             }
             else OnSelfPlayed?.Invoke(this, new(CardType.Spell, target, choices));
-            audioSource.PlayOneShot(cardPlaced);
+            if (!GameManager.Instance.IsSimulation) audioSource.PlayOneShot(cardPlaced);
         }
         public Effect PlaceEffect(CardSlot slot)
         {
@@ -666,7 +670,7 @@ namespace CardGame
             g.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.AngleAxis(-90, new(0, 0, 1)));
             Field f = g.GetComponent<Field>();
             f.Initialize(this);
-            f.audioSource.PlayOneShot(cardPlaced);
+            if (!GameManager.Instance.IsSimulation) f.audioSource.PlayOneShot(cardPlaced);
             foreach (Type script in scriptTypes)
             {
                 f.gameObject.AddComponent(script);

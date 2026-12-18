@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -68,6 +69,21 @@ public static class DeckStorage
         }
 
         throw new FileNotFoundException($"Deck '{name}' does not exist.");
+    }
+
+    public static int[] ParseCardIds(string json)
+    {
+        if (MiniJson.JsonDecode(json) is not List<object> cards)
+            throw new FormatException("A deck must be a JSON array of card IDs.");
+
+        int[] ids = new int[cards.Count];
+        for (int i = 0; i < cards.Count; i++)
+        {
+            if (cards[i] is not long id || id < int.MinValue || id > int.MaxValue)
+                throw new FormatException($"Invalid card ID at deck position {i + 1}.");
+            ids[i] = (int)id;
+        }
+        return ids;
     }
 
     private static string GetUniqueName(string requestedName)

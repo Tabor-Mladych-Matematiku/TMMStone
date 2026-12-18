@@ -51,7 +51,7 @@ namespace CardGame
     }
     public abstract class DamageableActor : TableActor
     {
-        internal override void Awake() { base.Awake(); baseColor = graphic.color; }
+        internal override void Awake() { base.Awake(); if (graphic != null) baseColor = graphic.color; }
         public abstract void Damage(int ammount);
         public abstract void Heal(int ammount);
         public bool Immune { get; set; }
@@ -62,7 +62,7 @@ namespace CardGame
         {
             get => f; set
             {
-                graphic.color = value ? frozenColor : baseColor;
+                if (graphic != null) graphic.color = value ? frozenColor : baseColor;
                 f = value;
             }
         }
@@ -511,7 +511,7 @@ namespace CardGame
             target.Damage(outgoingDamage);
             if (outgoingDamage > 0)
                 OnCombatDamageDealt?.Invoke(this, new(target, outgoingDamage));
-            audioSource.PlayOneShot(attackSound);
+            if (!GameManager.Instance.IsSimulation) audioSource.PlayOneShot(attackSound);
             OnAfterAttack?.Invoke(this, attackEvent);
             GameManager.Instance.InvokeAfterAttack(this, target);
             //TODO visuals
