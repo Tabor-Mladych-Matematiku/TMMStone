@@ -390,6 +390,7 @@ namespace CardGame
         public NetworkVariable<bool> ServerOnTurn = new(true, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private bool? resolvingLocalTurn;
         internal GameActor cursor;
+        internal Card hoveredHandCard;
         internal Transform highlightedSlot;
         internal GameActor highlightedActor;
 
@@ -610,7 +611,8 @@ namespace CardGame
 
         private IEnumerator FinishGame(bool waitForNetwork)
         {
-            if (presentingOpponentAction) yield return new WaitUntil(() => !presentingOpponentAction);
+            if (presentingOpponentAction || minionRemovalMaterials.Count > 0)
+                yield return new WaitUntil(() => !presentingOpponentAction && minionRemovalMaterials.Count == 0);
 
             // Let the action or turn change that caused lethal damage reach the
             // other peer before shutting down the transport.
@@ -698,6 +700,17 @@ namespace CardGame
                 colors.selectedColor = new Color(0.73333335f, 0.86666673f, 0f);
             }
             EndTurnBtn.colors = colors;
+        }
+
+        private void LateUpdate()
+        {
+            if (IsSimulation || OwnManaCounter == null) return;
+
+            Card card = cursor == null ? hoveredHandCard : cursor as Card;
+            bool showCost = !gameEnding && OnTurn && !GravePreviewUI.IsOpen
+                && card != null && card.isActiveAndEnabled && card.IsInLocalHand
+                && !card.Hidden && !IsAnimatingCardDraw(card);
+            OwnManaCounter.ShowCostPreview(showCost ? GetManaCost(card) : 0);
         }
 
         internal void SetMinionTargeting(bool active)
@@ -934,19 +947,20 @@ namespace CardGame
             mana.Mana = mana.MaxMana;
             DrawCard(player);
         }
-        public void DrawCard(P who)//We are true opp is false.
+        public void DrawCard(P who) => DrawCardFromDeck(who, decks[who], applyFatigue: true);
+
+        public void DrawCardFromDeck(P who, Deck deck, bool applyFatigue = false)
         {
-            Card card = decks[who].PopFirst();
+            Card card = deck.PopFirst();
 
             if (card == null)
             {
-                Fatigue(who);
-            }
-            else
-            {
-                AddCardToHand(who, card, true);
+                if (applyFatigue) Fatigue(who);
+                return;
             }
 
+            if (PlaceCardInHand(who, card, discardExcesive: true) && !IsSimulation)
+                StartCardDrawPresentation(who, deck.transform, card);
         }
         public bool HandsRevealed
         {
@@ -965,24 +979,24 @@ namespace CardGame
         }
 
         public void AddCardToHand(P who, Card c, bool discardExcesive = false)
+            => PlaceCardInHand(who, c, discardExcesive);
+
+        private bool PlaceCardInHand(P who, Card card, bool discardExcesive)
         {
-            for (int i = 0; i < 11; i++)
+            foreach (CardSlot slot in HandSlots[who])
             {
-                if (i == 10)
-                {
-                    if (discardExcesive) Discard(c, who);
-                    else DestroyGamePiece(c.gameObject);
-                    break;
-                }
-                if (!HandSlots[who][i].Occupied)
-                {
-                    HandSlots[who][i].PlaceCard(c);
-                    c.Hidden = who != P.P1 && !HandsRevealed;
-                    c.transform.localPosition = Vector3.zero;
-                    c.standardScale = c.transform.localScale;
-                    break;
-                }
+                if (slot.Occupied) continue;
+
+                slot.PlaceCard(card);
+                card.Hidden = who != P.P1 && !HandsRevealed;
+                card.transform.localPosition = Vector3.zero;
+                card.standardScale = card.transform.localScale;
+                return true;
             }
+
+            if (discardExcesive) Discard(card, who);
+            else DestroyGamePiece(card.gameObject);
+            return false;
         }
         public void AddCardToHandByID(P who, int ID, bool discardExcesive = false)
         {
@@ -1504,7 +1518,10 @@ namespace CardGame
 
         public override void OnDestroy()
         {
-            if (opponentPresentationLayer != null) Destroy(opponentPresentationLayer.gameObject);
+            foreach (Card card in drawingCards.Keys.ToArray()) FinishCardDrawPresentation(card);
+            if (cardPresentationLayer != null) Destroy(cardPresentationLayer.gameObject);
+            foreach (Material material in minionRemovalMaterials) Destroy(material);
+            minionRemovalMaterials.Clear();
             if (targetingArrow != null) Destroy(targetingArrow);
             if (targetingArrowMaterial != null) Destroy(targetingArrowMaterial);
             if (cardPrefabHandle.IsValid()) Addressables.Release(cardPrefabHandle);

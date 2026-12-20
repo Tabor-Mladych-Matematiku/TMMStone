@@ -82,7 +82,7 @@ public abstract class CardScriptBase : MonoBehaviour
         boundGame.AfterAttackResolved += _OnAfterAttackResolved;
         boundGame.MinionDied += _OnAnyMinionDied;
         boundGame.MinionPlayedForReactions += _OnAnyMinionPlayed;
-        boundGame.BoardChanged += OnBoardChanged;
+        boundGame.BoardChanged += HandleBoardChanged;
         
         if (TryGetComponent(out Card card))
         {
@@ -109,8 +109,7 @@ public abstract class CardScriptBase : MonoBehaviour
             minion.OnBeforeAttack += OnBeforeAttack;
             minion.OnAfterAttack += OnAfterAttack;
             minion.OnCombatDamageDealt += OnCombatDamageDealt;
-            minion.OnDeath += HandleDeath;
-            minion.OnRemovedWithoutDeath += (_, _) => UnsubscribeFromGameManager();
+            minion.OnDeath += OnDeath;
             minion.OnHealed += OnHealed;
             minion.OnDamaged += OnDamaged;
             return;
@@ -171,18 +170,12 @@ public abstract class CardScriptBase : MonoBehaviour
     /// <param name="e"></param>
     protected virtual void OnTableActorStartOwnTurn(object sender, GameActor.TurnEventArgs e) { }
     protected virtual void OnDeath(object sender, EventArgs e) { }
-    private void HandleDeath(object sender, EventArgs e)
-    {
-        OnDeath(sender, e);
-        UnsubscribeFromGameManager();
-    }
-
     private void OnDestroy()
     {
         UnsubscribeFromGameManager();
     }
 
-    private void UnsubscribeFromGameManager()
+    internal void UnsubscribeFromGameManager()
     {
         if (boundGame == null) return;
 
@@ -193,7 +186,7 @@ public abstract class CardScriptBase : MonoBehaviour
         boundGame.AfterAttackResolved -= _OnAfterAttackResolved;
         boundGame.MinionDied -= _OnAnyMinionDied;
         boundGame.MinionPlayedForReactions -= _OnAnyMinionPlayed;
-        boundGame.BoardChanged -= OnBoardChanged;
+        boundGame.BoardChanged -= HandleBoardChanged;
         boundGame = null;
     }
     //Card events
@@ -208,7 +201,7 @@ public abstract class CardScriptBase : MonoBehaviour
     protected virtual void OnStartTurn(object sender, GameActor.TurnEventArgs e) { }
     private void OnPlayed(object sender, Card.CardPlayedEventArgs e)
     {
-        //Card card = (Card)sender;
+        if (boundGame == null) return;
         switch (e.cardType)
         {
             case Card.CardType.Minion:
@@ -229,12 +222,20 @@ public abstract class CardScriptBase : MonoBehaviour
     protected virtual void OnSpellPlayed(Card spell, Card.CardPlayedEventArgs e) { }
     protected virtual void OnMinionPlayed(Minion minion, Card.CardPlayedEventArgs e) { }
     protected virtual void OnFieldPlayed(Field field, Card.CardPlayedEventArgs e) { }
-    private void _OnMinionSummoned(object minion,EventArgs e)=> OnMinionSummoned((Minion)minion);
+    private void _OnMinionSummoned(object minion, EventArgs e)
+    {
+        if (boundGame != null) OnMinionSummoned((Minion)minion);
+    }
     /// <summary>
     /// Will also proc on oneself
     /// </summary>
     /// <param name="minion"></param>
     protected virtual void OnMinionSummoned( Minion minion) { }
+    private void HandleBoardChanged()
+    {
+        if (boundGame != null) OnBoardChanged();
+    }
+
     protected virtual void OnBoardChanged() { }
     protected virtual void OnBeforeSpellPlayed(Card spell, GameManager.CancelableCardEventArgs e) { }
     protected virtual void OnExperimentBeforeSpellPlayed(Card spell, GameManager.CancelableCardEventArgs e) { }
@@ -247,6 +248,7 @@ public abstract class CardScriptBase : MonoBehaviour
 
     private void _OnBeforeSpellPlayed(object sender, GameManager.CancelableCardEventArgs e)
     {
+        if (boundGame == null) return;
         OnBeforeSpellPlayed((Card)sender, e);
         if (IsActiveExperiment(out _)) OnExperimentBeforeSpellPlayed((Card)sender, e);
     }

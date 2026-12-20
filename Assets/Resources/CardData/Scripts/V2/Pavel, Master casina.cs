@@ -35,14 +35,8 @@ public class Pavel__Master_casina : CardScriptBase
         Card topcardOwn = ownDeck[0];
         if (GameManager.Instance.GetManaCost(topcardOwn) >= GameManager.Instance.GetManaCost(topcardOpponent))
         {
-            GameManager.Instance.AddCardToHand(
-                owner,
-                ownDeck.PopFirst(),
-                true);
-            GameManager.Instance.AddCardToHand(
-                owner,
-                opponentDeck.PopFirst(),
-                true);
+            GameManager.Instance.DrawCardFromDeck(owner, ownDeck);
+            GameManager.Instance.DrawCardFromDeck(owner, opponentDeck);
         }
     }
 

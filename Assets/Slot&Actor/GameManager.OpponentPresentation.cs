@@ -16,7 +16,7 @@ namespace CardGame
 
         private bool offlineOpponentPlaying;
         private bool presentingOpponentAction;
-        private RectTransform opponentPresentationLayer;
+        private RectTransform cardPresentationLayer;
 
         private IEnumerator PlayOfflineOpponentTurn()
         {
@@ -25,6 +25,7 @@ namespace CardGame
             {
                 // Let any deferred removals from the turn transition clear before the bot plans.
                 yield return null;
+                while (drawingCards.Count > 0 && !gameEnding) yield return null;
                 if (gameEnding) yield break;
 
                 foreach (PlayerAction action in AIPlayer.GetTurnActions(this))
@@ -42,6 +43,7 @@ namespace CardGame
                         presentingOpponentAction = false;
                     }
 
+                    while (drawingCards.Count > 0 && !gameEnding) yield return null;
                     if (gameEnding) yield break;
                 }
 
@@ -63,7 +65,7 @@ namespace CardGame
                 yield break;
             }
 
-            RectTransform layer = GetOpponentPresentationLayer(canvas);
+            RectTransform layer = GetCardPresentationLayer(canvas);
             bool faceDown = source.IsExperiment;
             Transform destination = GetOpponentCardDestination(source, action);
             Transform target = action.CharacterTarget.HasTarget
@@ -98,48 +100,48 @@ namespace CardGame
 
             CanvasGroup previewFade = preview.gameObject.AddComponent<CanvasGroup>();
             previewFade.blocksRaycasts = false;
-            CanvasGroup handVisibility = source.GetComponent<CanvasGroup>();
-            bool addedHandVisibility = handVisibility == null;
-            if (addedHandVisibility) handVisibility = source.gameObject.AddComponent<CanvasGroup>();
+            CanvasGroup handVisibility = GetCardVisibility(source);
             float originalAlpha = handVisibility.alpha;
             handVisibility.alpha = 0f;
+            bool handMasked = true;
             RectTransform targetLine = null;
             try
             {
-                yield return AnimateOpponentAction(CardMoveDuration, progress =>
+                yield return AnimateCardPresentation(CardMoveDuration, progress =>
                 {
                     rect.localPosition = Vector2.Lerp(start, hover, progress);
                     rect.sizeDelta = Vector2.Lerp(startSize, hoverSize, progress);
                     rect.localRotation = Quaternion.Slerp(startRotation, Quaternion.identity, progress);
                 });
-                yield return AnimateOpponentAction(CardFlipHalfDuration, progress => SetFlip(rect, progress));
+                yield return AnimateCardPresentation(CardFlipHalfDuration, progress => SetFlip(rect, progress));
                 preview.Hidden = faceDown;
-                yield return AnimateOpponentAction(CardFlipHalfDuration, progress => SetFlip(rect, 1f - progress));
+                yield return AnimateCardPresentation(CardFlipHalfDuration, progress => SetFlip(rect, 1f - progress));
 
                 if (target != null) targetLine = CreateOpponentTargetLine(layer);
-                yield return AnimateOpponentAction(CardHoverDuration, _ =>
+                yield return AnimateCardPresentation(CardHoverDuration, _ =>
                 {
                     if (targetLine != null && target != null)
                         UpdateOpponentTargetLine(targetLine, rect, ToPresentationPoint(canvas, layer, target));
                 });
                 if (targetLine != null) targetLine.gameObject.SetActive(false);
 
-                yield return AnimateOpponentAction(CardMoveDuration, progress =>
+                yield return AnimateCardPresentation(CardMoveDuration, progress =>
                 {
                     rect.localPosition = Vector2.Lerp(hover, end, progress);
                     rect.sizeDelta = Vector2.Lerp(hoverSize, endSize, progress);
                 });
-                yield return AnimateOpponentAction(CardFadeHalfDuration, progress => previewFade.alpha = 1f - 0.5f * progress);
-                if (!gameEnding) TakeAction(P.P2, action);
-                yield return AnimateOpponentAction(CardFadeHalfDuration, progress => previewFade.alpha = 0.5f * (1f - progress));
+                yield return AnimateCardPresentation(CardFadeHalfDuration, progress => previewFade.alpha = 1f - 0.5f * progress);
+                if (!gameEnding)
+                {
+                    if (handVisibility != null) handVisibility.alpha = originalAlpha;
+                    handMasked = false;
+                    TakeAction(P.P2, action);
+                }
+                yield return AnimateCardPresentation(CardFadeHalfDuration, progress => previewFade.alpha = 0.5f * (1f - progress));
             }
             finally
             {
-                if (handVisibility != null)
-                {
-                    handVisibility.alpha = originalAlpha;
-                    if (addedHandVisibility) Destroy(handVisibility);
-                }
+                if (handMasked && handVisibility != null) handVisibility.alpha = originalAlpha;
                 if (preview != null) Destroy(preview.gameObject);
                 if (targetLine != null) Destroy(targetLine.gameObject);
             }
@@ -166,10 +168,10 @@ namespace CardGame
             contact = Vector3.Lerp(home, contact, 0.88f);
             try
             {
-                yield return AnimateOpponentAction(0.18f, progress => actor.localPosition = Vector3.Lerp(home, contact, progress));
+                yield return AnimateCardPresentation(0.18f, progress => actor.localPosition = Vector3.Lerp(home, contact, progress));
                 if (!gameEnding) TakeAction(P.P2, action);
                 if (attacker != null && actor.parent == source.transform)
-                    yield return AnimateOpponentAction(0.16f, progress => actor.localPosition = Vector3.Lerp(contact, home, progress));
+                    yield return AnimateCardPresentation(0.16f, progress => actor.localPosition = Vector3.Lerp(contact, home, progress));
             }
             finally
             {
@@ -177,17 +179,17 @@ namespace CardGame
             }
         }
 
-        private RectTransform GetOpponentPresentationLayer(Canvas canvas)
+        private RectTransform GetCardPresentationLayer(Canvas canvas)
         {
-            if (opponentPresentationLayer != null) return opponentPresentationLayer;
+            if (cardPresentationLayer != null) return cardPresentationLayer;
 
-            GameObject layer = new("Opponent action presentation", typeof(RectTransform));
-            opponentPresentationLayer = (RectTransform)layer.transform;
-            opponentPresentationLayer.SetParent(canvas.transform, false);
-            opponentPresentationLayer.anchorMin = Vector2.zero;
-            opponentPresentationLayer.anchorMax = Vector2.one;
-            opponentPresentationLayer.offsetMin = opponentPresentationLayer.offsetMax = Vector2.zero;
-            return opponentPresentationLayer;
+            GameObject layer = new("Card presentation", typeof(RectTransform));
+            cardPresentationLayer = (RectTransform)layer.transform;
+            cardPresentationLayer.SetParent(canvas.transform, false);
+            cardPresentationLayer.anchorMin = Vector2.zero;
+            cardPresentationLayer.anchorMax = Vector2.one;
+            cardPresentationLayer.offsetMin = cardPresentationLayer.offsetMax = Vector2.zero;
+            return cardPresentationLayer;
         }
 
         private static Vector2 ToPresentationPoint(Canvas canvas, RectTransform layer, Transform source)
@@ -256,7 +258,7 @@ namespace CardGame
             line.sizeDelta = new Vector2(direction.magnitude, 4f);
         }
 
-        private static IEnumerator AnimateOpponentAction(float duration, Action<float> sample)
+        private static IEnumerator AnimateCardPresentation(float duration, Action<float> sample)
         {
             for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
             {

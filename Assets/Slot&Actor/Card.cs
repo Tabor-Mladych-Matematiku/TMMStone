@@ -147,6 +147,13 @@ namespace CardGame
         }
         private void OnTransformParentChanged()
         {
+            GameManager game = GameManager.Instance;
+            if (game != null && !game.IsSimulation)
+            {
+                game.FinishCardDrawPresentation(this);
+                if (game.hoveredHandCard == this && !IsInLocalHand) game.hoveredHandCard = null;
+            }
+
             // A grave may share its pile with a deck. Restore cards when that deck draws them.
             if (sr != null && (transform.parent == null || !transform.parent.TryGetComponent<Grave>(out _)))
                 sr.enabled = true;
@@ -179,12 +186,12 @@ namespace CardGame
         {
             get => GameManager.Instance != null
                 && !Hidden
-                && transform.parent != null
-                && transform.parent.TryGetComponent(out HandSlot handSlot)
-                && handSlot.Owner == GameManager.P.P1
+                && IsInLocalHand
                 && GameManager.Instance.OnTurn
                 && GameManager.Instance.IsCardPlayable(this, GameManager.P.P1);
         }
+        internal bool IsInLocalHand => transform.parent != null
+            && transform.parent.TryGetComponent(out HandSlot slot) && slot.Owner == GameManager.P.P1;
         private void UpdateManaCost()
         {
             if (manaCostLabel == null || GameManager.Instance == null) return;
@@ -449,7 +456,7 @@ namespace CardGame
 
         internal bool IsTargetValid(TableActor actor, Func<TableActor, bool> validator)
         {
-            if (actor == null || actor == playPreview) return false;
+            if (actor == null || actor == playPreview || actor is Minion minion && !minion.Alive()) return false;
             if (cardType == CardType.Spell)
                 foreach (CardScriptBase script in actor.GetComponents<CardScriptBase>())
                     if (script.Spellproof) return false;
@@ -458,6 +465,7 @@ namespace CardGame
 
         public void OnMouseDown()
         {
+            if (GameManager.Instance.IsAnimatingCardDraw(this)) return;
             if (GravePreviewUI.IsOpen) return;
             if (GameManager.Instance.cursor is Card targetingCard && targetingCard.IsChoosingPlayTarget) return;
             if (!GameManager.Instance.OnTurn || transform.parent.GetComponent<HandSlot>() == null) return;//Without visuals of failure
@@ -532,7 +540,10 @@ namespace CardGame
         }
         public void OnMouseEnter()
         {
-            if (Hidden || GameManager.Instance.cursor != null) return;
+            GameManager game = GameManager.Instance;
+            if (game == null) return;
+            if (IsInLocalHand) game.hoveredHandCard = this;
+            if (Hidden || game.cursor != null || game.IsAnimatingCardDraw(this)) return;
             transform.localScale = standardScale * 1.2f;
             HighlightCard();
         }
@@ -595,6 +606,9 @@ namespace CardGame
         public void OnMouseExit()
         {
             transform.localScale = standardScale;//we cleanup regardless just in case
+            GameManager game = GameManager.Instance;
+            if (game == null) return;
+            if (game.hoveredHandCard == this) game.hoveredHandCard = null;
             DeHighlightCard();
         }
         public void DeHighlightCard()

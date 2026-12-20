@@ -54,7 +54,13 @@ namespace CardGame
         internal override void Awake() { base.Awake(); if (graphic != null) baseColor = graphic.color; }
         public abstract void Damage(int ammount);
         public abstract void Heal(int ammount);
-        public bool Immune { get; set; }
+        protected virtual bool IsRemoved => false;
+        private bool immune;
+        public bool Immune
+        {
+            get => immune;
+            set { if (!IsRemoved) immune = value; }
+        }
         private bool f = false;
         Color frozenColor = new(0.1f, 0.1f, 1, 1);//This would/will be handled differently in the future
         Color baseColor;
@@ -62,6 +68,7 @@ namespace CardGame
         {
             get => f; set
             {
+                if (IsRemoved) return;
                 if (graphic != null) graphic.color = value ? frozenColor : baseColor;
                 f = value;
             }
@@ -75,6 +82,8 @@ namespace CardGame
         private int h = 0;
         private int a = 0;
         private bool isDying;
+        protected override bool IsRemoved => isDying;
+        [SerializeField] private RectTransform visuals;
         private Image attackReadyOutline;
         private Image shieldOverlay;
         private bool shielded;
@@ -97,6 +106,7 @@ namespace CardGame
             get => shielded;
             set
             {
+                if (isDying) return;
                 shielded = value;
                 RefreshShieldOverlay();
             }
@@ -128,6 +138,7 @@ namespace CardGame
         {
             get => mh; set
             {
+                if (isDying) return;
                 mh = value;
                 h = math.min(h, mh);
             }
@@ -138,6 +149,7 @@ namespace CardGame
             get => h;
             set
             {
+                if (isDying) return;
                 h = value;
                 if (HealthLabel != null) HealthLabel.text = h.ToString();
                 if (value <= 0) Death();
@@ -150,6 +162,7 @@ namespace CardGame
         }
         public override void Heal(int ammount)
         {
+            if (isDying) return;
             if (ammount <0) throw new ArgumentException("Ammount must be greater or equal to 0");
             try
             {
@@ -166,6 +179,7 @@ namespace CardGame
         }
         public override void Damage(int ammount)
         {
+            if (isDying) return;
             if (ammount < 0) throw new ArgumentException("Ammount must be greater or equal to 0");
             if (ammount == 0 || Immune) return;
 
@@ -223,7 +237,7 @@ namespace CardGame
         {
             GameObject outlineObject = new("AttackReadyOutline", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             outlineObject.layer = gameObject.layer;
-            outlineObject.transform.SetParent(transform, false);
+            outlineObject.transform.SetParent(graphic.transform.parent, false);
             outlineObject.transform.SetSiblingIndex(0);
 
             RectTransform outlineRect = outlineObject.GetComponent<RectTransform>();
@@ -246,9 +260,7 @@ namespace CardGame
             CardSlot slot = GetComponentInParent<CardSlot>();
             if (slot == null) return;
 
-            isDying = true;
-            backupOwner = slot.Owner;
-            transform.SetParent(null);
+            BeginRemoval(slot);
             slot.RemoveMinion(this);
             OnDeath?.Invoke(this, new());
             GameManager.Instance.InvokeMinionDied(this);
@@ -259,8 +271,7 @@ namespace CardGame
             CardSlot slot = GetComponentInParent<CardSlot>();
             if (slot == null) return;
 
-            isDying = true;
-            backupOwner = slot.Owner;
+            BeginRemoval(slot);
             OnRemovedWithoutDeath?.Invoke(this, EventArgs.Empty);
             if (!destroyCard)
             {
@@ -274,6 +285,23 @@ namespace CardGame
             card.gameObject.SetActive(false);
             GameManager.DestroyGamePiece(gameObject);
             GameManager.DestroyGamePiece(card.gameObject);
+        }
+
+        private void BeginRemoval(CardSlot slot)
+        {
+            isDying = true;
+            backupOwner = slot.Owner;
+            foreach (CardScriptBase script in GetComponents<CardScriptBase>())
+                script.UnsubscribeFromGameManager();
+
+            GameManager game = GameManager.Instance;
+            if (game.IsSimulation) return;
+
+            if (HighlightRim != null) HighlightRim.enabled = false;
+            if (attackReadyOutline != null) attackReadyOutline.enabled = false;
+            game.PresentMinionRemoval(this, visuals);
+            if (visuals != null) visuals.gameObject.SetActive(false);
+            if (TryGetComponent(out Collider2D collider)) collider.enabled = false;
         }
 
         internal void TransferControl(CardSlot destination, bool allowImmediateAttack)
@@ -306,6 +334,7 @@ namespace CardGame
             get => math.max(0, a + DynamicAttackModifier);
             set
             {
+                if (isDying) return;
                 a = math.max(0, value);
                 RefreshAttack();
             }
@@ -321,6 +350,7 @@ namespace CardGame
         }
         public void Buff(int attack, int health)
         {
+            if (isDying) return;
             a = math.max(0, a + attack);
             RefreshAttack();
             MaxHealth += health;
@@ -328,7 +358,7 @@ namespace CardGame
         }
 
         private int attacksRemaining;
-        public bool CanAttack => attacksRemaining > 0;
+        public bool CanAttack => !isDying && attacksRemaining > 0;
         public int AttackCount
         {
             get
@@ -346,6 +376,7 @@ namespace CardGame
         }
         public void Charge()
         {
+            if (isDying) return;
             attacksRemaining = Math.Max(attacksRemaining, AttackCount);
             RefreshAttackOutline();
         }
@@ -365,7 +396,7 @@ namespace CardGame
 
         public override void OnMouseDown()
         {
-            if (GravePreviewUI.IsOpen) return;
+            if (isDying || GravePreviewUI.IsOpen) return;
             if (GameManager.Instance.cursor is Card card && card.IsChoosingPlayTarget)
             {
                 card.ChoosePlayTarget(this);
@@ -390,6 +421,7 @@ namespace CardGame
         }
         public override void OnMouseEnter()
         {
+            if (isDying) return;
             base.OnMouseEnter();
             if (GameManager.Instance.cursor != null)
             {
@@ -426,7 +458,7 @@ namespace CardGame
 
         public bool IsTargetValid(TableActor target)
         {
-            if (target == null || target.Owner == Owner) return false;
+            if (isDying || target == null || target.Owner == Owner || target is Minion minion && !minion.Alive()) return false;
 
             foreach (Minion enemy in GameManager.Instance.GetAllMinionsOwnedBy(Owner.Other()))
             {
@@ -466,10 +498,17 @@ namespace CardGame
         }
         public override void StartTurn(bool onTurn)
         {
+            if (isDying) return;
             base.StartTurn(onTurn);
+            if (isDying) return;
             if (GameManager.Instance.PlayerOnTurn == Owner)
                 attacksRemaining = CanAwake() ? AttackCount : 0;//Cannot use onTurn cuz we also need to know if the minion is owned by the player who is on turn
             RefreshAttackOutline();
+        }
+
+        public override void EndTurn(bool onTurn)
+        {
+            if (!isDying) base.EndTurn(onTurn);
         }
 
         public void AttackAction(Minion oppminion)
@@ -497,7 +536,7 @@ namespace CardGame
             GameManager.Instance.InvokeBeforeAttack(this, attackEvent);
             if (!Alive()) return;
 
-            if (attackEvent.target is not DamageableActor target) return;
+            if (attackEvent.target is not DamageableActor target || target is Minion removed && !removed.Alive()) return;
 
             if (consumeAttack) attacksRemaining = Math.Max(0, attacksRemaining - 1);
             RefreshAttackOutline();
@@ -520,7 +559,7 @@ namespace CardGame
 
         public bool Alive()
         {
-            return Health > 0;
+            return !isDying && Health > 0;
         }
 
         internal void Summoned(int[] choices = null)
