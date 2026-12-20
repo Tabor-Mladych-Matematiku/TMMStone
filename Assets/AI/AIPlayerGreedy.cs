@@ -1,12 +1,12 @@
-using CardGame;
+using System.Collections.Generic;
 using System.Linq;
+using CardGame;
 
 public sealed class AIPlayerGreedy : EvaluatingAIPlayerBase
 {
-    public override void OnTurnStart()
+    public override IEnumerable<GameManager.PlayerAction> GetTurnActions(GameManager game)
     {
         GameStateEvaluator evaluator = StateEvaluator;
-        GameManager game = GameManager.Instance;
         for (int played = 0; played < GameManager.MaxActionsPerAiTurn && !game.IsGameEnding; played++)
         {
             GameMove[] moves = game.GetLegalMoves().ToArray();
@@ -25,9 +25,7 @@ public sealed class AIPlayerGreedy : EvaluatingAIPlayerBase
             }
 
             if (best.Action is not GameManager.PlayerAction action) break;
-            game.OnAITakeAction(action);
+            yield return action;
         }
-
-        if (!game.IsGameEnding) game.ToggleTurnOffline();
     }
 }

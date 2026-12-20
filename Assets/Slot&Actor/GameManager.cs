@@ -610,6 +610,8 @@ namespace CardGame
 
         private IEnumerator FinishGame(bool waitForNetwork)
         {
+            if (presentingOpponentAction) yield return new WaitUntil(() => !presentingOpponentAction);
+
             // Let the action or turn change that caused lethal damage reach the
             // other peer before shutting down the transport.
             if (online && waitForNetwork) yield return _waitForSecondsRealtime0_5;
@@ -1050,6 +1052,7 @@ namespace CardGame
         public void OnUIPlayField(int cardindex, int[] choices = null) => OnUITakeAction(PlayerAction.PlayCardAction(cardindex, -1, -1, choices));
         public void OnUITakeAction(PlayerAction action)
         {
+            if (offlineOpponentPlaying) return;
             TakeAction(P.P1, action);//Play it out
             if (online) TakeActionServerRpc(action, new());//Send to opponent
             ClearHighlights();
@@ -1322,6 +1325,7 @@ namespace CardGame
                 return;
             }
 
+            if (gameEnding || offlineOpponentPlaying || !OnTurn) return;
             AdvanceOfflineTurn();
             StartOfflineOpponentTurn();
         }
@@ -1335,7 +1339,7 @@ namespace CardGame
 
         private void StartOfflineOpponentTurn()
         {
-            if (!gameEnding && !OnTurn) AIPlayer.OnTurnStart();
+            if (!gameEnding && !OnTurn && !offlineOpponentPlaying) StartCoroutine(PlayOfflineOpponentTurn());
         }
 
         [ServerRpc(RequireOwnership = false)]
@@ -1500,6 +1504,7 @@ namespace CardGame
 
         public override void OnDestroy()
         {
+            if (opponentPresentationLayer != null) Destroy(opponentPresentationLayer.gameObject);
             if (targetingArrow != null) Destroy(targetingArrow);
             if (targetingArrowMaterial != null) Destroy(targetingArrowMaterial);
             if (cardPrefabHandle.IsValid()) Addressables.Release(cardPrefabHandle);
